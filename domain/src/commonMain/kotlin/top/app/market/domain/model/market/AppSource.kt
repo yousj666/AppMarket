@@ -174,11 +174,11 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
 
         fun parse(raw: String?): Set<AppSource> {
             if (raw.isNullOrBlank()) return Default
-            // 旧版本允许多选；设置页改为单选后按枚举顺序保留第一个有效来源。
-            val selected = entries.firstOrNull { source ->
+            // 多选：按枚举顺序保留全部有效来源；无有效来源时回退默认。
+            val selected = entries.filter { source ->
                 raw.split(',').any { it.trim() == source.token }
-            }
-            return selected?.let(::setOf) ?: Default
+            }.toSet()
+            return selected.ifEmpty { Default }
         }
 
         fun serialize(sources: Set<AppSource>): String =

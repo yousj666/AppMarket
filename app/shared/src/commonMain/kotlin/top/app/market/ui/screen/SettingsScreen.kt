@@ -25,6 +25,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.koin.compose.koinInject
 import top.app.market.domain.model.installer.InstallerMode
 import top.app.market.domain.model.market.AppSource
+import top.app.market.domain.model.market.SourceCapabilities
 import top.app.market.domain.model.theme.ThemeColorMode
 import top.app.market.domain.model.theme.ThemeColorSource
 import top.app.market.domain.model.theme.ThemeColorSpec
@@ -88,7 +89,6 @@ import top.app.market.resources.remove_search_ads_summary
 import top.app.market.resources.saved_packages
 import top.app.market.resources.saved_packages_summary
 import top.app.market.resources.search_sources
-import top.app.market.resources.search_sources_summary
 import top.app.market.resources.settings_search
 import top.app.market.resources.settings_search_no_results
 import top.app.market.resources.settings_section_download_install
@@ -229,9 +229,9 @@ fun SettingsTab(
     val themeSeedColor by themePreferences.seedColor.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    val selectedSource = AppSource.entries.firstOrNull { it in searchSources } ?: AppSource.Default.first()
+    // 多选来源的能力取并集：任一来源支持，相关开关就出现。
+    val searchCapabilities = unionCapabilities(searchSources)
     val selectedUpdateSource by updatesViewModel.updateSource.collectAsStateWithLifecycle()
-    val searchCapabilities = selectedSource.capabilities
     val showSearchFilters = searchCapabilities.supportsSearchAdsFilter ||
             searchCapabilities.supportsQuickAppFilter ||
             searchCapabilities.supportsReservationFilter
@@ -248,7 +248,8 @@ fun SettingsTab(
         themePreferences = themePreferences,
         coroutineScope = coroutineScope,
         installerState = installerState,
-        selectedSource = selectedSource,
+        searchSources = searchSources,
+        onToggleSearchSource = updatesViewModel::toggleSearchSource,
         selectedUpdateSource = selectedUpdateSource,
         todaySource = todaySource,
         categorySource = categorySource,
@@ -336,7 +337,6 @@ fun SettingsTab(
                 }
             } else {
             item {
-                val sourceOptions = AppSource.entries
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
                 val todaySourceOptions = AppSource.entries.filter { it.capabilities.supportsTodayFeed }
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
@@ -364,14 +364,7 @@ fun SettingsTab(
                             onSelectedIndexChange = { updatesViewModel.setUpdateSource(updateSourceOptions[it]) },
                         )
                     }
-                    WindowDropdownPreference(
-                        title = stringResource(Res.string.search_sources),
-                        summary = stringResource(Res.string.search_sources_summary),
-                        items = sourceOptions.map { appSourceLabel(it) },
-                        selectedIndex = sourceOptions.indexOf(selectedSource),
-                        onSelectedIndexChange = { updatesViewModel.setSearchSource(sourceOptions[it]) },
-                    )
-                    if (selectedSource == AppSource.FDROID) {
+                    if (AppSource.FDROID in searchSources) {
                         val mirrorOptions = FDroidMirror.entries
                         val mirrorLabels = listOf(
                             stringResource(Res.string.fdroid_mirror_nju),
@@ -384,6 +377,21 @@ fun SettingsTab(
                             items = mirrorLabels,
                             selectedIndex = mirrorOptions.indexOf(fdroidMirror).coerceAtLeast(0),
                             onSelectedIndexChange = { updatesViewModel.setFDroidMirror(mirrorOptions[it]) },
+                        )
+                    }
+                }
+            }
+            // 搜索来源多选：勾选的来源会同时搜索、合并展示；至少保留一个。
+            item { SectionTitle(text = stringResource(Res.string.search_sources)) }
+            item {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    AppSource.entries.forEach { source ->
+                        val isChecked = source in searchSources
+                        SwitchPreference(
+                            title = appSourceLabel(source),
+                            checked = isChecked,
+                            enabled = searchSources.size > 1 || !isChecked,
+                            onCheckedChange = { updatesViewModel.toggleSearchSource(source) },
                         )
                     }
                 }
@@ -674,6 +682,25 @@ private fun SettingsSearchRow(entry: SettingsSearchEntry) {
     }
 }
 
+/** 多选来源的能力取并集：任一来源支持，相关开关就出现。 */
+private fun unionCapabilities(sources: Set<AppSource>): SourceCapabilities {
+    val caps = sources.map { it.capabilities }
+    return SourceCapabilities(
+        supportsComments = caps.any { it.supportsComments },
+        supportsSameDeveloperApps = caps.any { it.supportsSameDeveloperApps },
+        prefersOpenLinkLaunch = caps.any { it.prefersOpenLinkLaunch },
+        reportsDeltaSize = caps.any { it.reportsDeltaSize },
+        supportsTodayFeed = caps.any { it.supportsTodayFeed },
+        todayFullCoverOverlay = caps.any { it.todayFullCoverOverlay },
+        supportsUpdates = caps.any { it.supportsUpdates },
+        supportsSearchAdsFilter = caps.any { it.supportsSearchAdsFilter },
+        supportsQuickAppFilter = caps.any { it.supportsQuickAppFilter },
+        supportsReservationFilter = caps.any { it.supportsReservationFilter },
+        supportsPromotions = caps.any { it.supportsPromotions },
+        supportsDeltaUpdates = caps.any { it.supportsDeltaUpdates },
+    )
+}
+
 private fun switchEntry(
     title: String,
     summary: String?,
@@ -694,7 +721,8 @@ private fun settingsSearchEntries(
     installerState: InstallerSettingsUiState,
     themePreferences: ThemePreferencesRepository,
     coroutineScope: CoroutineScope,
-    selectedSource: AppSource,
+    searchSources: Set<AppSource>,
+    onToggleSearchSource: (AppSource) -> Unit,
     selectedUpdateSource: AppSource,
     todaySource: AppSource,
     categorySource: AppSource,
@@ -727,10 +755,9 @@ private fun settingsSearchEntries(
     onNavigateAbout: () -> Unit,
     onNavigateTheme: () -> Unit,
 ): List<SettingsSearchEntry> {
-    val sourceOptions = AppSource.entries
     val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
     val todaySourceOptions = AppSource.entries.filter { it.capabilities.supportsTodayFeed }
-    val searchCapabilities = selectedSource.capabilities
+    val searchCapabilities = unionCapabilities(searchSources)
     val homePageOptions = buildList {
         if ("today" in enabledTabs) add(HomePage.TODAY)
         if (appManagementSupported && "updates" in enabledTabs) add(HomePage.UPDATES)
@@ -789,16 +816,18 @@ private fun settingsSearchEntries(
                 )
             )
         }
-        add(
-            SettingsSearchEntry.Dropdown(
-                title = stringResource(Res.string.search_sources),
-                summary = stringResource(Res.string.search_sources_summary),
-                items = sourceOptions.map { appSourceLabel(it) },
-                selectedIndex = sourceOptions.indexOf(selectedSource).coerceAtLeast(0),
-                onSelect = { index -> updatesViewModel.setSearchSource(sourceOptions[index]) },
+        // 搜索来源多选：每行一个开关，标题是来源名，说明复用“搜索来源”。
+        AppSource.entries.forEach { source ->
+            add(
+                switchEntry(
+                    title = appSourceLabel(source),
+                    summary = stringResource(Res.string.search_sources),
+                    checked = source in searchSources,
+                    scope = coroutineScope,
+                ) { onToggleSearchSource(source) }
             )
-        )
-        if (selectedSource == AppSource.FDROID) {
+        }
+        if (AppSource.FDROID in searchSources) {
             val mirrorOptions = FDroidMirror.entries
             val mirrorLabels = listOf(
                 stringResource(Res.string.fdroid_mirror_nju),

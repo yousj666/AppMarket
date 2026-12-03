@@ -149,7 +149,15 @@ class UpdatesViewModel(
     fun setDetectClipboardLinks(value: Boolean) = persist { prefs.setDetectClipboardLinks(value) }
     fun setStripAppNameSubtitle(value: Boolean) = persist { prefs.setStripAppNameSubtitle(value) }
     fun setHomePage(value: HomePage) = persist { prefs.setHomePage(value) }
-    fun setSearchSource(value: AppSource) = persist { prefs.setSearchSources(setOf(value)) }
+    fun setSearchSources(value: Set<AppSource>) = persist { prefs.setSearchSources(value) }
+
+    /** 搜索来源多选切换；至少保留一个来源，最后一个不允许取消。 */
+    fun toggleSearchSource(value: AppSource) = persist {
+        val current = prefs.searchSources.value
+        val next = if (value in current) current - value else current + value
+        prefs.setSearchSources(next.ifEmpty { current })
+    }
+
     fun setTodaySource(value: AppSource) = persist { prefs.setTodaySource(value) }
     fun setCategorySource(value: AppSource) = persist { prefs.setCategorySource(value) }
     fun setUpdateSource(value: AppSource) = persist { prefs.setUpdateSource(value) }

@@ -1,8 +1,8 @@
 # Yousj Market
 
-基于 **Kotlin Multiplatform** 的现代化跨平台应用商店，支持 **Android** 与 **Desktop (JVM)**。采用 **miuix** 设计语言，拥有流畅优雅的视觉交互，聚合多家主流应用源。
+Yousj Market 是一款开源的 Android 应用商店客户端，聚合多家主流应用源，一个地方搜到所有商店的应用，下载安装一步到位。
 
-> 本项目基于原项目二次开发，原版链接：[YXBwbWFya2V0/AppMarket](https://github.com/YXBwbWFya2V0/AppMarket)
+仓库：https://github.com/yousj666/yousj-market
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.20-blue.svg?logo=kotlin)](https://kotlinlang.org)
 [![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.12.0-blue?logo=jetpackcompose)](https://github.com/JetBrains/compose-multiplatform)
@@ -27,35 +27,42 @@
 ## 目录
 
 - [Yousj Market](#yousj-market)
-  - [目录](#目录)
-  - [特性概览](#特性概览)
-  - [支持的应用源](#支持的应用源)
-  - [商店链接识别](#商店链接识别)
-  - [安装方式与安装器](#安装方式与安装器)
-  - [编译与开发](#编译与开发)
-    - [环境要求](#环境要求)
-    - [常用命令](#常用命令)
-      - [Desktop 端](#desktop-端)
-      - [Android 端](#android-端)
-  - [运行要求](#运行要求)
-  - [更新日志](#更新日志)
-  - [开源引用](#开源引用)
-  - [免责声明](#免责声明)
+- [目录](#目录)
+- [特性概览](#特性概览)
+- [支持的应用源](#支持的应用源)
+- [商店链接识别](#商店链接识别)
+- [安装方式与安装器](#安装方式与安装器)
+- [账号与测试版推送](#账号与测试版推送)
+- [编译与开发](#编译与开发)
+- [环境要求](#环境要求)
+- [常用命令](#常用命令)
+- [Desktop 端](#desktop-端)
+- [Android 端](#android-端)
+- [运行要求](#运行要求)
+- [更新日志](#更新日志)
+- [开源引用](#开源引用)
+- [免责声明](#免责声明)
 
 ---
 
 ## 特性概览
 
-- **多源聚合与自由定制**：支持独立为「搜索来源」、「更新来源」、「今日来源」以及「分区来源」指定不同的商店源，各取所长。
+- **多源聚合搜索**：搜一个词，14 个应用源的结果全部汇总出来，按来源分组展示，不只出一个来源。
+- **Muse 应用**：在商店里搜“Muse”就能找到 Muse（Meta 官方应用），点进去直接安装，不用再去别处找。
+- **液态玻璃底栏**：我们自己从零写的液态玻璃实现，底栏模糊真实可见，上下滑动时底栏下的内容磨糊，带描边和阴影。
+- **愿望单**：看到喜欢的应用先收藏起来，想装的时候再装。
+- **更新提醒**：已装应用有新版本就提醒你，一键更新。
+- **排行榜**：各家应用源的热门榜单都在这里。
+- **夜间模式**：深色模式，晚上看不刺眼。
 - **游戏 / 应用分区浏览**：小米官方细分类、TapTap 榜单（热门 / 新品 / 热卖）、华为应用榜与游戏榜、OPPO 服务端动态分类，支持下拉刷新。
 - **主题自定义**：莫奈取色（自定义主色 / 调色盘风格 / Material 3 2021·2025 规格）、深浅色模式、AMOLED 纯黑、设置页搜索。
 - **纯客户端增量更新**：内置多套差分算法还原引擎，可用时下载补丁包并于本地合成为完整 APK，节省 70%~90% 流量。
-- **全场景安装器支持**：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装以及第三方安装器交接。
+- **全场景安装器支持**：支持系统标准 PackageInstaller、Shizuku 免 Root 静默安装、Root 极速静默安装以及第三方安装器交接。Shizuku 静默安装可在设置里开关，打开走无感安装，关掉走普通安装弹确认框。
 - **纯净体验与结果净化**：
-  - **去除推广应用**：自动隐藏搜索结果中的广告推广。
-  - **过滤快应用**：一键隐藏免安装快应用结果。
-  - **过滤预约应用**：过滤尚未上线的预注册应用。
-  - **优化应用名称**：智能裁剪应用名称后携带的营销副标题与推广宣传语。
+- **去除推广应用**：自动隐藏搜索结果中的广告推广。
+- **过滤快应用**：一键隐藏免安装快应用结果。
+- **过滤预约应用**：过滤尚未上线的预注册应用。
+- **优化应用名称**：智能裁剪应用名称后携带的营销副标题与推广宣传语。
 - **商店链接识别**：认得各家应用商店的链接（含分享文案中的链接），进入应用时可识别剪贴板并询问是否打开；Android 上可被选为这些链接的打开方式，详见 [商店链接识别](#商店链接识别)。
 - **历史版本回退**：接入海量应用历史库，支持按版本追溯并下载历史版本 APK。
 - **设备指纹与机型模拟**：内置预设及自定义 `MarketProfile`（机型、Android 版本、SDK、分辨率、区域等），解决特定厂商或生态专属应用不可见问题。
@@ -67,20 +74,22 @@
 
 ## 支持的应用源
 
-| 应用源                     |    标识     | 搜索 / 详情 | 更新检查 | 增量更新 | 历史版本 |  今日精选   | 分区浏览  | 真实评论 | 过滤净化 |
-| :------------------------- | :---------: | :---------: | :------: | :------: | :------: | :---------: | :-------: | :------: | :------: |
-| **小米应用商店** (Xiaomi)  |  `xiaomi`   |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (金米奖) | ✅ (细分类) |    ✅    |    ✅    |
-| **vivo 应用商店** (vivo)   |   `vivo`    |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (极光奖) |    ❌     |    ❌    |    ✅    |
-| **OPPO 软件商店** (OPPO)   |   `oppo`    |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (至美奖) | ✅ (动态大类) |    ✅    |    ✅    |
-| **TapTap**                 |  `taptap`   |     ✅      |    ✅    |    ✅    |    ❌    | ✅ (推荐流) | ✅ (仅游戏榜) |    ❌    |    —     |
-| **华为应用市场** (Huawei)  |  `huawei`   |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      | ✅ (应用/游戏榜) |    ❌    |    ✅    |
-| **荣耀应用市场** (Honor)   |   `honor`   |     ✅      |    ✅    |    ✅    |    ❌    |     ❌      |    ❌     |    ❌    |    ✅    |
-| **三星应用商店** (Samsung) |  `samsung`  |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |
-| **豌豆荚** (Wandoujia)     | `wandoujia` |     ✅      |   ✅\*   |    ❌    |    ✅    |     ❌      |    ❌     |    ❌    |    —     |
-| **7723 游戏盒** (7723)      |   `7723`    |     ✅      |   ✅\*   |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |
-| **F-Droid** (开源镜像源)    |  `fdroid`   |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |
-| **应用宝** (Tencent)       |  `tencent`  |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |
-| **Google Play** (实验性)   | `googleplay` |     ✅      |    ✅    |    ❌    |    ❌    |     ❌      |    ❌     |    ❌    |    —     |
+| 应用源 | 标识 | 搜索 / 详情 | 更新检查 | 增量更新 | 历史版本 | 今日精选 | 分区浏览 | 真实评论 | 过滤净化 |
+|:------------------------- |:---------: |:---------: |:------: |:------: |:------: |:---------: |:-------: |:------: |:------: |
+| **小米应用商店** (Xiaomi) | `xiaomi` | ✅ | ✅ | ✅ | ❌ | ✅ (金米奖) | ✅ (细分类) | ✅ | ✅ |
+| **vivo 应用商店** (vivo) | `vivo` | ✅ | ✅ | ✅ | ❌ | ✅ (极光奖) | ❌ | ❌ | ✅ |
+| **OPPO 软件商店** (OPPO) | `oppo` | ✅ | ✅ | ✅ | ❌ | ✅ (至美奖) | ✅ (动态大类) | ✅ | ✅ |
+| **TapTap** | `taptap` | ✅ | ✅ | ✅ | ❌ | ✅ (推荐流) | ✅ (仅游戏榜) | ❌ | — |
+| **华为应用市场** (Huawei) | `huawei` | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ (应用/游戏榜) | ❌ | ✅ |
+| **荣耀应用市场** (Honor) | `honor` | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **三星应用商店** (Samsung) | `samsung` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | — |
+| **豌豆荚** (Wandoujia) | `wandoujia` | ✅ | ✅\* | ❌ | ✅ | ❌ | ❌ | ❌ | — |
+| **7723 游戏盒** (7723) | `7723` | ✅ | ✅\* | ❌ | ❌ | ❌ | ❌ | ❌ | — |
+| **F-Droid** (开源镜像源) | `fdroid` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | — |
+| **应用宝** (Tencent) | `tencent` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | — |
+| **Google Play** (实验性) | `googleplay` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | — |
+| **酷安** (Coolapk) | `coolapk` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **APKPure** | `apkpure` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ |
 
 > _\* 注：豌豆荚 / 7723 无原生批量更新元数据协议，更新检查时目前转发到小米源处理。_
 > _F-Droid 的更新检查在本地比对镜像索引，且仅推荐签名与本机已装版本一致的更新（F-Droid 会给 APK 重新签名）。_
@@ -115,31 +124,31 @@ Google Play 来源**不登录任何 Google 账号**，而是通过 **Aurora（�
 
 ```kotlin
 enum class FDroidMirror(
-    val token: String,
-    val displayName: String,
-    val repoBaseUrl: String,
+val token: String,
+val displayName: String,
+val repoBaseUrl: String,
 ) {
-    NJU(
-        token = "nju",
-        displayName = "南京大学镜像源 (NJU)",
-        repoBaseUrl = "https://mirror.nju.edu.cn/fdroid/repo",
-    ),
-    TUNA(
-        token = "tuna",
-        displayName = "清华大学开源软件镜像站 (TUNA)",
-        repoBaseUrl = "https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo",
-    ),
-    OFFICIAL(
-        token = "official",
-        displayName = "F-Droid 官方源",
-        repoBaseUrl = "https://f-droid.org/repo",
-    ),
-    // 示例：自行添加北京外国语大学或自建局域网源
-    BFSU(
-        token = "bfsu",
-        displayName = "北京外国语大学 (BFSU)",
-        repoBaseUrl = "https://mirrors.bfsu.edu.cn/fdroid/repo",
-    );
+NJU(
+token = "nju",
+displayName = "南京大学镜像源 (NJU)",
+repoBaseUrl = "https://mirror.nju.edu.cn/fdroid/repo",
+),
+TUNA(
+token = "tuna",
+displayName = "清华大学开源软件镜像站 (TUNA)",
+repoBaseUrl = "https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo",
+),
+OFFICIAL(
+token = "official",
+displayName = "F-Droid 官方源",
+repoBaseUrl = "https://f-droid.org/repo",
+),
+// 示例：自行添加北京外国语大学或自建局域网源
+BFSU(
+token = "bfsu",
+displayName = "北京外国语大学 (BFSU)",
+repoBaseUrl = "https://mirrors.bfsu.edu.cn/fdroid/repo",
+);
 }
 ```
 
@@ -153,7 +162,7 @@ Yousj Market 能解析各家应用商店的应用详情链接，并在应用内�
 
 - **系统链接**（Android）：在浏览器、聊天软件中点击商店链接，可选择用 Yousj Market 打开。
 - **剪贴板识别**：进入应用（窗口获得焦点）时读取剪贴板，识别到商店链接就弹窗询问是否打开；同一链接只询问一次，可在 设置 中关闭「识别剪贴板中的商店链接」。Android 12 及以上读取剪贴板内容时系统会提示，因此仅在剪贴板内容变化时才读取。
-- **分享文案**：剪贴板里的整段文字（如「【微信】快来下载吧！https://app.mi.com/details?id=…」）也会被识别，取第一个可识别的链接。
+- **分享文案**：剪贴板里的整段文字（如「快来下载吧！https://app.mi.com/details?id=…」）也会被识别，取第一个可识别的链接。
 - **短链接**：华为应用市场「复制链接」得到的短链接（`url.cloud.huawei.com/xxxx`）会联网展开（跟随 302 跳转）后再识别。只会展开这个已知短链域名，不会去访问剪贴板里的其他网址。
 - **分享**：应用详情页右上角 ⋮ 菜单的「分享」，内容为「应用名 + 统一格式链接」；Android 拉起系统分享面板，桌面端复制到剪贴板。
 
@@ -163,18 +172,18 @@ Yousj Market 能解析各家应用商店的应用详情链接，并在应用内�
 
 包名取自查询参数（`id`、`packageName`、`pkgName`、`pname`、`package`、`pkg` 等，含 `#` 之后的参数）或路径段（如三星 `/detail/<包名>`、豌豆荚 `/apps/<包名>`）。TapTap 只带站内 id 的链接（`/app/<id>`）也可打开。
 
-| 来源              | scheme                                    | 网页域名                                                  |
-| :---------------- | :---------------------------------------- | :-------------------------------------------------------- |
-| 统一格式          | `appmarket://`                            | —                                                         |
-| 小米              | `mimarket://`                             | `app.mi.com`、`app.xiaomi.com`                            |
-| 华为              | `hiapp://`、`hwmarket://`                 | `appgallery.huawei.com`、`appgallery.cloud.huawei.com`、`appstore.huawei.com` |
-| vivo              | `vivomarket://`                           | `vivo.com.cn`、`vivo.com`                                 |
-| OPPO              | `oppomarket://`、`heytapmarket://`、`oaps://` | `heytap.com`、`oppomobile.com`、`heytapmobi.com`      |
-| 荣耀              | `honormarket://`、`hnappmarket://`        | `hihonor.com`、`honor.com`                                |
-| 三星              | `samsungapps://`                          | `galaxystore.samsung.com`、`apps.samsung.com`             |
-| TapTap            | `taptap://`                               | `taptap.cn`、`taptap.com`、`taptap.io`                    |
-| 豌豆荚            | `wandoujia://`                            | `wandoujia.com`                                           |
-| 其他（无对应来源） | `market://`                               | `play.google.com`、`market.android.com`、`coolapk.com`    |
+| 来源 | scheme | 网页域名 |
+|:---------------- |:---------------------------------------- |:-------------------------------------------------------- |
+| 统一格式 | `appmarket://` | — |
+| 小米 | `mimarket://` | `app.mi.com`、`app.xiaomi.com` |
+| 华为 | `hiapp://`、`hwmarket://` | `appgallery.huawei.com`、`appgallery.cloud.huawei.com`、`appstore.huawei.com` |
+| vivo | `vivomarket://` | `vivo.com.cn`、`vivo.com` |
+| OPPO | `oppomarket://`、`heytapmarket://`、`oaps://` | `heytap.com`、`oppomobile.com`、`heytapmobi.com` |
+| 荣耀 | `honormarket://`、`hnappmarket://` | `hihonor.com`、`honor.com` |
+| 三星 | `samsungapps://` | `galaxystore.samsung.com`、`apps.samsung.com` |
+| TapTap | `taptap://` | `taptap.cn`、`taptap.com`、`taptap.io` |
+| 豌豆荚 | `wandoujia://` | `wandoujia.com` |
+| 其他（无对应来源） | `market://` | `play.google.com`、`market.android.com`、`coolapk.com` |
 
 华为分享链接常只带 `C` 开头的应用 id（如 `appgallery.huawei.com/app/C100404489`），同样可以识别，打开时通过华为网页版的应用信息接口换出包名再加载详情。只有域名匹配、但链接里既没有包名也取不到站内 id 的链接不会被识别。
 
@@ -191,17 +200,17 @@ Yousj Market 能解析各家应用商店的应用详情链接，并在应用内�
 - **scheme**：`market`、`mimarket`（详情 / 搜索）；`appmarket`、`hiapp`、`hwmarket`、`vivomarket`、`oppomarket`、`heytapmarket`、`oaps`、`honormarket`、`hnappmarket`、`samsungapps`、`taptap`、`wandoujia`（不限 host）。
 - **网页**（按路径前缀限定，不接管整站）：
 
-  | 域名                                                   | 路径前缀              |
-  | :----------------------------------------------------- | :-------------------- |
-  | `m.app.mi.com`                                         | `/details`            |
-  | `app.xiaomi.com`                                       | `/`                   |
-  | `appgallery.huawei.com`、`appgallery.cloud.huawei.com` | `/appDetail`          |
-  | `h5.appstore.vivo.com.cn`                              | `/`                   |
-  | `galaxystore.samsung.com`                              | `/detail`             |
-  | `www.wandoujia.com`                                    | `/apps`               |
-  | `www.taptap.cn`、`www.taptap.com`                      | `/app`                |
-  | `play.google.com`                                      | `/store/apps/details` |
-  | `www.coolapk.com`                                      | `/apk`                |
+| 域名 | 路径前缀 |
+|:----------------------------------------------------- |:-------------------- |
+| `m.app.mi.com` | `/details` |
+| `app.xiaomi.com` | `/` |
+| `appgallery.huawei.com`、`appgallery.cloud.huawei.com` | `/appDetail` |
+| `h5.appstore.vivo.com.cn` | `/` |
+| `galaxystore.samsung.com` | `/detail` |
+| `www.wandoujia.com` | `/apps` |
+| `www.taptap.cn`、`www.taptap.com` | `/app` |
+| `play.google.com` | `/store/apps/details` |
+| `www.coolapk.com` | `/apk` |
 
 - 解析器认得、但 Manifest 未声明的网页链接（OPPO、荣耀的全部网页，以及 `appstore.huawei.com`、`apps.samsung.com`、`taptap.io`、`market.android.com`）：复制到剪贴板仍会被识别，但在浏览器中点击不会跳转到 Yousj Market。
 - 网页链接未做域名验证，系统通常会弹出选择器，而不是直接用 Yousj Market 打开。
@@ -211,16 +220,24 @@ Yousj Market 能解析各家应用商店的应用详情链接，并在应用内�
 ## 安装方式与安装器
 
 1. **标准安装 (Standard)**：
-   - 调用系统原生 `PackageInstaller` 确认界面。
-   - 兼容性最佳，无需任何特殊权限，开箱即用。
+- 调用系统原生 `PackageInstaller` 确认界面。
+- 兼容性最佳，无需任何特殊权限，开箱即用。
 2. **Shizuku 静默安装 (Shizuku)**：
-   - 借助 [Shizuku](https://shizuku.rikka.app/) 服务在免 Root 情况下获取系统级安装权限。
-   - 无需手动点击系统安装弹窗，后台静默无感完成更新与安装。
+- 借助 [Shizuku](https://shizuku.rikka.app/) 服务在免 Root 情况下获取系统级安装权限。
+- 无需手动点击系统安装弹窗，后台静默无感完成更新与安装。
+- 在「设置」里可以开关：打开走 Shizuku 无感安装，关掉走普通安装弹确认框。打开时会检测 Shizuku 是否可用，不可用会提示去装 Shizuku 并走 ADB 授权。
 3. **Root 静默安装 (Root)**：
-   - 适用于已获取 Root 权限（KernelSU / Magisk / APatch）的设备。
-   - 直接通过底层特权指令高速完成静默安装。
+- 适用于已获取 Root 权限（KernelSU / Magisk / APatch）的设备。
+- 直接通过底层特权指令高速完成静默安装。
 4. **第三方包安装器 (Third-party)**：
-   - 支持自定义交接给系统内其他第三方安装器或分发应用处理。
+- 支持自定义交接给系统内其他第三方安装器或分发应用处理。
+
+---
+
+## 账号与测试版推送
+
+- **邮箱注册 / 登录**：可以用邮箱注册账号并登录，不注册也能用（游客模式），功能不受限。
+- **测试版抢先体验**：注册用户可以在设置里选接不接收测试版。新功能 / 测试版出来后，先不上 GitHub，而是先给已注册、当前登录、且开了接收开关的用户弹窗提醒，商城自己下载更新包；测试版验证没问题了，再上 GitHub 公开发布。
 
 ---
 
@@ -238,38 +255,38 @@ Yousj Market 能解析各家应用商店的应用详情链接，并在应用内�
 
 ```bash
 # 快速编译检查桌面端与公共共享模块
-./gradlew :app:shared:compileKotlinDesktop
+./gradlew:app:shared:compileKotlinDesktop
 
 # 本地直接运行桌面端客户端
-./gradlew :app:desktop:run
+./gradlew:app:desktop:run
 
 # 打包当前操作系统格式的桌面安装包（dmg / deb / msi）
-./gradlew :app:desktop:packageDistributionForCurrentOS
+./gradlew:app:desktop:packageDistributionForCurrentOS
 ```
 
 #### Android 端
 
 ```bash
 # 编译 Android 共享模块
-./gradlew :app:shared:compileAndroidMain
+./gradlew:app:shared:compileAndroidMain
 
 # 构建 Android Debug APK
-./gradlew :app:android:assembleDebug
+./gradlew:app:android:assembleDebug
 
 # 构建 Android Release APK
-./gradlew :app:android:assembleRelease
+./gradlew:app:android:assembleRelease
 ```
 
 ---
 
 ## 运行要求
 
-| 平台        | 最低要求                                   | 推荐配置                                     |
-| :---------- | :----------------------------------------- | :------------------------------------------- |
-| **Android** | Android 8.0 (API 26) 以上                  | Android 10+，已授权 Shizuku 或具备 Root 权限 |
-| **Windows** | Windows 10 x64 / ARM64                     | 安装 JRE/JDK 21+                             |
-| **macOS**   | macOS 12 Monterey 以上                     | Apple Silicon (M系列) 或 Intel x86_64        |
-| **Linux**   | 主流现代发行版（Ubuntu 20.04+、Fedora 等） | 带有 X11 或 Wayland 环境                     |
+| 平台 | 最低要求 | 推荐配置 |
+|:---------- |:----------------------------------------- |:------------------------------------------- |
+| **Android** | Android 8.0 (API 26) 以上 | Android 10+，已授权 Shizuku 或具备 Root 权限 |
+| **Windows** | Windows 10 x64 / ARM64 | 安装 JRE/JDK 21+ |
+| **macOS** | macOS 12 Monterey 以上 | Apple Silicon (M系列) 或 Intel x86_64 |
+| **Linux** | 主流现代发行版（Ubuntu 20.04+、Fedora 等） | 带有 X11 或 Wayland 环境 |
 
 ---
 
@@ -304,5 +321,4 @@ Yousj Market 能解析各家应用商店的应用详情链接，并在应用内�
 ## 开源许可
 
 本项目基于 [Apache License 2.0](LICENSE) 许可证开源。
-Copyright (c) 2026 Neko Beillc (HSSkyBoy) & AppMarket contributors.
-
+Copyright (c) 2026 Yousj Market contributors.

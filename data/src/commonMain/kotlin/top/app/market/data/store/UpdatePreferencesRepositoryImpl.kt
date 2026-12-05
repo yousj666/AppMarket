@@ -42,7 +42,7 @@ internal class UpdatePreferencesRepositoryImpl(
     private val ignoreMutex = Mutex()
     private val _showSystemUpdates = MutableStateFlow(true)
     override val showSystemUpdates: StateFlow<Boolean> = _showSystemUpdates.asStateFlow()
-    private val _removeSearchAds = MutableStateFlow(false)
+    private val _removeSearchAds = MutableStateFlow(true)
     override val removeSearchAds: StateFlow<Boolean> = _removeSearchAds.asStateFlow()
     private val _filterQuickGames = MutableStateFlow(false)
     override val filterQuickGames: StateFlow<Boolean> = _filterQuickGames.asStateFlow()

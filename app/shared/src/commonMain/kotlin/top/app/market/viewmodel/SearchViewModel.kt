@@ -288,11 +288,11 @@ class SearchViewModel(
     private fun firstError(fetched: Map<AppSource, Result<SearchPage>>): Throwable? =
         fetched.values.firstNotNullOfOrNull { it.exceptionOrNull() }
 
-    /** 同包名保留高版本；位置由先入者定，避免翻页补进来的条目把列表重排。 */
+    /** 同包名保留高版本；位置由先入者定，避免翻页补进来的条目把列表重排。广告条目（isAd）在此统一过滤，任何来源的推广都进不了搜索结果。 */
     private fun mergeApps(existing: List<MarketAppInfo>, incoming: List<MarketAppInfo>): List<MarketAppInfo> {
         val byPackage = LinkedHashMap<String, MarketAppInfo>(existing.size + incoming.size)
-        existing.forEach { byPackage[it.packageName] = it }
-        incoming.forEach { app ->
+        existing.filterNot(MarketAppInfo::isAd).forEach { byPackage[it.packageName] = it }
+        incoming.filterNot(MarketAppInfo::isAd).forEach { app ->
             val current = byPackage[app.packageName]
             if (current == null || app.versionCode > current.versionCode) byPackage[app.packageName] = app
         }

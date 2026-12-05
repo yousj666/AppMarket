@@ -4,6 +4,9 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_REFRACT_AGSL
+import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_REFRACT_BRIGHTNESS
+import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_REFRACT_SATURATION
 
 /**
  * 液态玻璃可见性的数值回归：只防数值被人改回“看不见”的旧值（4dp 模糊 + 0.4 白底），
@@ -31,6 +34,29 @@ class FloatingBottomBarGlassTest {
     fun glassFallbackIsTranslucentButNeverNearTransparent() {
         assertTrue(LiquidGlassFallbackAlphaLight in 0.5f..0.75f)
         assertTrue(LiquidGlassFallbackAlphaDark in 0.5f..0.8f)
+    }
+
+    @Test
+    fun glassRefractionShaderIsPresentAndSelfWritten() {
+        // 折射层是液态感的来源（只模糊是毛玻璃）：AGSL 必须声明折射所需的 uniform，
+        // 且不得出现 AppMarket 已删的 Lens.kt 等旧实现的名字（只能是我们自己写的）。
+        val refract = YOUSJ_GLASS_REFRACT_AGSL
+        for (uniform in listOf(
+            "uniform shader content",
+            "uniform float2 resolution",
+            "uniform float cornerRadius",
+            "uniform float rimWidth",
+            "uniform float refractStrength",
+            "uniform float saturation",
+            "uniform float brightness",
+        )) {
+            assertTrue(refract.contains(uniform), "折射 AGSL 缺少：$uniform")
+        }
+        assertTrue(!refract.contains("Lens"), "折射 AGSL 不得引用已删的 Lens 实现")
+        assertTrue(YOUSJ_GLASS_REFRACT_SATURATION in 1.0f..1.3f)
+        assertTrue(YOUSJ_GLASS_REFRACT_BRIGHTNESS in 1.0f..1.1f)
+        // 药丸圆角半径必须是栏高的一半，否则 SDF 弯不出贴合的透镜边缘。
+        assertTrue(LiquidGlassPillCornerRadius.value == 32f)
     }
 
     @Test

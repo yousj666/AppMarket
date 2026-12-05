@@ -3,7 +3,8 @@
 // 玻璃实现是我们自己的（ui/component/liquidglass）：脚手架把内容录进
 // YousjGlassBackdrop，底栏把录好的内容按相对位移重画、挂系统原生模糊
 // （Android 12+ 框架 RenderEffect，多遍高斯硬件加速；不可用时回退自研 AGSL
-// 5×5 高斯模糊或 Skia BlurEffect），再叠纵向渐变底色。
+// 5×5 高斯模糊或 Skia BlurEffect），再过一道自研折射着色器（背景在药丸边缘
+// 处弯曲、像透过水滴，叠在模糊之上才是液态玻璃），再叠纵向渐变底色。
 // 原来 AppMarket 那套 miuix blur（drawBackdrop / vibrancy / lens / BloomStroke /
 // rememberDeviceTilt）已全部不用。
 //
@@ -98,6 +99,8 @@ val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
  * FloatingBottomBarGlassTest 回归保护（模糊半径、底色与回退透明度都有下限）。
  */
 val LiquidGlassBlurRadius = 24.dp
+/** 药丸底栏圆角半径 = 栏高 64.dp 的一半；折射着色器按它算圆角矩形 SDF。 */
+val LiquidGlassPillCornerRadius = 32.dp
 val LiquidGlassTintAlphaTop = 0.62f
 val LiquidGlassTintAlphaBottom = 0.48f
 val LiquidGlassFallbackAlphaLight = 0.62f
@@ -315,7 +318,7 @@ private fun FloatingBottomBarImpl(
                         alpha = if (isDark) 0.35f else 0.18f,
                     ),
                 )
-                // 自研液态玻璃：采样栏下内容实时模糊 + 纵向渐变底色。Opaque 档走不透明底。
+                // 自研液态玻璃：采样栏下内容实时模糊 + 折射 + 纵向渐变底色。Opaque 档走不透明底。
                 .yousjSampledGlass(
                     backdrop = backdrop,
                     shape = pillShape,
@@ -327,6 +330,7 @@ private fun FloatingBottomBarImpl(
                         glassFallbackColor
                     },
                     mode = glassMode,
+                    cornerRadius = LiquidGlassPillCornerRadius,
                 )
                 // 玻璃档叠一层内阴影提质感；不透明档不用。
                 .then(

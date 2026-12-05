@@ -3,9 +3,10 @@
 // 一个栏（药丸底栏、顶栏、磨砂卡片）要显示玻璃，就在自己身上挂这个修饰符：
 // 它把 [YousjGlassBackdrop] 里录好的内容层按相对位移重画到自己名下，挂上模糊
 // RenderEffect（Native 档是系统框架 RenderEffect.createBlurEffect，Shader 档是
-// 自研 AGSL，ComposeBlur 档是 Skia BlurEffect），再叠一层纵向渐变底色，最后画
-// 自己的内容（图标/文字）。内容滑动时 backdrop 每帧重录，栏下划过的内容肉眼可见
-// 是磨糊的。
+// 自研 AGSL，ComposeBlur 档是 Skia BlurEffect），再过一道自研折射着色器
+// （YOUSJ_GLASS_REFRACT_AGSL：背景在栏边缘处弯曲、像透过水滴，叠在模糊之上
+// 才是液态玻璃，不止是毛玻璃），最后叠一层纵向渐变底色，再画自己的内容
+// （图标/文字）。内容滑动时 backdrop 每帧重录，栏下划过的内容肉眼可见是磨糊的。
 
 package top.app.market.ui.component.liquidglass
 
@@ -78,6 +79,10 @@ private fun DrawScope.outlinePath(shape: Shape): Path {
  *   必须是半透明以上的不透明/半透明色，绝不能是透明——底栏不能留透明条。
  * @param mode 渲染来源（见 [YousjLiquidGlassMode]）。
  * @param fade 非空时玻璃沿纵向渐隐（顶栏折叠遮罩 / 底部过渡带用）。
+ * @param cornerRadius 玻璃圆角半径（药丸底栏是高度的一半 32dp，矩形顶栏 0）：
+ *   折射着色器按它算圆角矩形 SDF，不知道圆角就弯不出贴合边缘的透镜。
+ * @param rimWidth 折射带宽度：只在边缘往内这么宽的带内弯曲背景。
+ * @param refractStrength 折射强度：正弦包络中部的最大弯曲偏移。
  */
 @Composable
 fun Modifier.yousjSampledGlass(
@@ -88,12 +93,27 @@ fun Modifier.yousjSampledGlass(
     fallback: Color,
     mode: YousjLiquidGlassMode,
     fade: GlassFade? = null,
+    cornerRadius: Dp = 0.dp,
+    rimWidth: Dp = 20.dp,
+    refractStrength: Dp = 4.dp,
 ): Modifier {
     val sampleLayer: GraphicsLayer = rememberGraphicsLayer()
+    // 折射层：只在着色器可用时建（Android 13+；Desktop / 低版本无折射，只有模糊）。
+    // 着色器是我们自己从零写的 YOUSJ_GLASS_REFRACT_AGSL，不抄 AppMarket 已删的 Lens.kt。
+    val refractLayer: GraphicsLayer = rememberGraphicsLayer()
+    val refractShader: YousjRuntimeShader? = remember {
+        if (isLiquidGlassShaderSupported()) YousjRuntimeShader(YOUSJ_GLASS_REFRACT_AGSL) else null
+    }
+    val refractEffect = remember(refractShader) {
+        refractShader?.let { createRefractionEffect(it) }
+    }
     val shader: YousjRuntimeShader? = remember(mode) {
         if (mode == YousjLiquidGlassMode.Shader) YousjRuntimeShader(YOUSJ_GLASS_BLUR_AGSL) else null
     }
     val blurRadiusPx = with(LocalDensity.current) { blurRadius.toPx() }
+    val cornerRadiusPx = with(LocalDensity.current) { cornerRadius.toPx() }
+    val rimWidthPx = with(LocalDensity.current) { rimWidth.toPx() }
+    val refractStrengthPx = with(LocalDensity.current) { refractStrength.toPx() }
     val renderEffect = remember(mode, shader, blurRadiusPx) {
         when (mode) {
             // 系统原生：框架 RenderEffect 多遍高斯；万一本次构造失败，回退 Skia 模糊，
@@ -122,19 +142,39 @@ fun Modifier.yousjSampledGlass(
                 sampleLayer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
                     translate(-offset.x, -offset.y) { drawLayer(backdrop.contentLayer) }
                 }
+                // 折射层（有则用）：把已模糊的采样层再过一道自研折射着色器——
+                // 背景在栏边缘处弯曲、像透过水滴，叠在模糊之上才是液态玻璃；
+                // 着色器不可用时只画模糊层，不降级成不透明。
+                val glassLayer = if (refractShader != null && refractEffect != null) {
+                    updateRefractionUniforms(
+                        refractShader,
+                        size.width,
+                        size.height,
+                        cornerRadiusPx,
+                        rimWidthPx,
+                        refractStrengthPx,
+                    )
+                    refractLayer.renderEffect = refractEffect
+                    refractLayer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
+                        drawLayer(sampleLayer)
+                    }
+                    refractLayer
+                } else {
+                    sampleLayer
+                }
                 if (fade != null) {
                     // 渐隐要在离屏层里做：先把玻璃画进层，再用 DstIn 按渐变抠掉下半，
                     // 否则 DstIn 会把栏底下已经画好的内容一起抠穿。
                     drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint())
                     clipPath(outlinePath(shape)) {
-                        drawLayer(sampleLayer)
+                        drawLayer(glassLayer)
                         drawRect(tint)
                         drawRect(brush = fade.maskBrush(), blendMode = BlendMode.DstIn)
                     }
                     drawContext.canvas.restore()
                 } else {
                     clipPath(outlinePath(shape)) {
-                        drawLayer(sampleLayer)
+                        drawLayer(glassLayer)
                         drawRect(tint)
                     }
                 }

@@ -8,6 +8,7 @@
 
 ### 修复
 - **“打开”按钮不再打开官网**：详情页、搜索、分类、排行榜的“打开”一律先按包名启动已安装应用（`PackageManager.getLaunchIntentForPackage`），只有应用没有可启动 Activity 时才回退到打开官网/商店链接。根因是 APKPure 等来源的 `prefersOpenLinkLaunch=true` 让“打开”先走了浏览器链接（如 Muse 的 APKPure 页）。
+- **液态玻璃加折射层**：只换系统原生模糊还不够像 AppMarket 原版——原版的液态感来自边缘折射/透镜。新增自研 AGSL 折射着色器（圆角矩形 SDF + 边缘 rim 带正弦弯曲 + 饱和度/亮度提亮），叠在模糊之上；不抄 AppMarket 已删的 Lens.kt 等代码。
 
 ---
 

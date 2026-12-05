@@ -87,6 +87,93 @@ internal const val YOUSJ_GLASS_BLUR_AGSL = """
 internal fun createLiquidGlassShaderEffect(shader: YousjRuntimeShader): RenderEffect =
     shader.asRenderEffect("content")
 
+/**
+ * 自研液态玻璃折射 AGSL（从零写，不抄 AppMarket 已删的 Lens.kt）。
+ *
+ * 原理：只靠模糊的底栏看起来是毛玻璃，不像液态玻璃——AppMarket 原版的液态感
+ * 来自边缘折射/透镜：背景在栏边缘处弯曲、像透过水滴。本着色器在模糊层之上再加
+ * 一道折射：按圆角矩形 SDF 算出每像素到栏边缘的距离与外法线，在边缘附近一圈
+ * rim 带内把采样点沿法线向内弯（正弦包络，边缘与内边界处为 0、中部最大），
+ * 栏边的内容就像被透镜放大弯曲；同时整层做饱和度/亮度提亮，对齐原版观感。
+ *
+ * uniform 说明：
+ * - content：输入层（已模糊的采样内容）；
+ * - resolution：栏的像素尺寸；
+ * - cornerRadius：栏圆角半径（px），药丸底栏 32dp、矩形顶栏 0；
+ * - rimWidth：折射带宽度（px），只在边缘往内 rimWidth 的带内弯曲；
+ * - refractStrength：最大弯曲偏移（px），正弦包络中部取到；
+ * - saturation / brightness：整层饱和度、亮度（对齐 AppMarket 原版观感）。
+ */
+internal const val YOUSJ_GLASS_REFRACT_AGSL = """
+    uniform shader content;
+    uniform float2 resolution;
+    uniform float cornerRadius;
+    uniform float rimWidth;
+    uniform float refractStrength;
+    uniform float saturation;
+    uniform float brightness;
+
+    float sdRoundBox(float2 p, float2 b, float r) {
+        float2 q = abs(p) - b;
+        return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+    }
+
+    half4 main(float2 coord) {
+        float2 center = resolution * 0.5;
+        float2 p = coord - center;
+        float2 b = resolution * 0.5 - float2(cornerRadius);
+        float sd = sdRoundBox(p, b, cornerRadius);
+        // rim 带：边缘处为 1，往内 rimWidth 处为 0；带外不弯曲。
+        float t = clamp(-sd / rimWidth, 0.0, 1.0);
+        float bump = sin(t * 3.14159265);
+        // SDF 外法线：内矩形外是 normalize(max(q, 0))，内矩形内沿最近的轴。
+        float2 q = abs(p) - b;
+        float2 n;
+        if (q.x > 0.0 || q.y > 0.0) {
+            n = normalize(max(q, float2(0.0)));
+        } else {
+            n = (q.x > q.y) ? float2(sign(p.x), 0.0) : float2(0.0, sign(p.y));
+        }
+        // 向内弯曲采样：边缘附近的像素取到更靠里的内容，背景像被透镜放大。
+        float2 tap = coord - n * (bump * refractStrength);
+        tap = clamp(tap, float2(0.5), resolution - float2(0.5));
+        half4 color = content.eval(tap);
+        float luma = dot(color.rgb, half3(0.299, 0.587, 0.114));
+        color.rgb = mix(half3(luma), color.rgb, saturation);
+        color.rgb *= brightness;
+        // 透镜边缘一点微光，提亮弯曲带。
+        color.rgb += half3(1.0) * (bump * bump * 0.05);
+        return color;
+    }
+"""
+
+/** 折射档的饱和度/亮度（对齐 AppMarket 原版观感；回归测试守住合理范围）。 */
+internal const val YOUSJ_GLASS_REFRACT_SATURATION = 1.15f
+internal const val YOUSJ_GLASS_REFRACT_BRIGHTNESS = 1.04f
+
+/** 给折射层挂我们的 AGSL 折射效果；uniform 在每帧绘制前由调用方更新。 */
+internal fun createRefractionEffect(shader: YousjRuntimeShader): RenderEffect =
+    shader.asRenderEffect("content")
+
+/** 每帧绘制前更新折射着色器 uniform：栏尺寸 + 圆角 + 折射带 + 强度 + 色调。 */
+internal fun updateRefractionUniforms(
+    shader: YousjRuntimeShader,
+    widthPx: Float,
+    heightPx: Float,
+    cornerRadiusPx: Float,
+    rimWidthPx: Float,
+    strengthPx: Float,
+    saturation: Float = YOUSJ_GLASS_REFRACT_SATURATION,
+    brightness: Float = YOUSJ_GLASS_REFRACT_BRIGHTNESS,
+) {
+    shader.setFloatUniform("resolution", widthPx, heightPx)
+    shader.setFloatUniform("cornerRadius", cornerRadiusPx)
+    shader.setFloatUniform("rimWidth", rimWidthPx)
+    shader.setFloatUniform("refractStrength", strengthPx)
+    shader.setFloatUniform("saturation", saturation)
+    shader.setFloatUniform("brightness", brightness)
+}
+
 /** 每帧绘制前更新着色器 uniform：采样层尺寸 + 模糊半径。 */
 internal fun updateLiquidGlassShaderUniforms(
     shader: YousjRuntimeShader,

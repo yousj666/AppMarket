@@ -35,6 +35,10 @@ data class InstallerSettingsUiState(
     val attributionMode: InstallerAttributionMode = InstallerAttributionMode.AUTO_BY_SOURCE,
     val attributionCustomPackage: String = "",
     val showCustomAttributionDialog: Boolean = false,
+    /** “Shizuku 静默安装”开关（默认关）。开 = 安装走 Shizuku，关 = 恢复开之前的模式。 */
+    val shizukuSilentInstallEnabled: Boolean = false,
+    /** 打开开关时检测到 Shizuku 不可用，弹安装/授权指引。 */
+    val showShizukuUnavailableDialog: Boolean = false,
 )
 
 class InstallerSettingsViewModel(
@@ -94,7 +98,40 @@ class InstallerSettingsViewModel(
             thirdPartyInstallerPackage = selectedPackage,
             attributionMode = controller.attributionMode(),
             attributionCustomPackage = controller.attributionCustomPackage(),
+            shizukuSilentInstallEnabled = controller.shizukuSilentInstallEnabled(),
         )
+    }
+
+    /**
+     * Shizuku 静默安装开关。打开时先检测 Shizuku 是否可用，不可用就弹窗指引安装/授权，
+     * 开关保持关闭；可用才记下当前模式并切到 SHIZUKU。关闭时恢复打开前的模式。
+     */
+    fun setShizukuSilentInstall(enabled: Boolean) {
+        if (!installationSupported) return
+        if (!enabled) {
+            viewModelScope.launch {
+                controller.setShizukuSilentInstallEnabled(false)
+                val previous = controller.shizukuPreviousMode()
+                controller.setMode(previous)
+                _uiState.update { it.copy(shizukuSilentInstallEnabled = false, mode = previous) }
+            }
+            return
+        }
+        viewModelScope.launch {
+            val available = runCatchingCancellable { discovery.isShizukuAvailable() }.getOrDefault(false)
+            if (!available) {
+                _uiState.update { it.copy(showShizukuUnavailableDialog = true) }
+                return@launch
+            }
+            controller.setShizukuPreviousMode(controller.mode())
+            controller.setShizukuSilentInstallEnabled(true)
+            controller.setMode(InstallerMode.SHIZUKU)
+            _uiState.update { it.copy(shizukuSilentInstallEnabled = true, mode = InstallerMode.SHIZUKU) }
+        }
+    }
+
+    fun dismissShizukuUnavailableDialog() {
+        _uiState.update { it.copy(showShizukuUnavailableDialog = false) }
     }
 
     fun setMode(mode: InstallerMode) {
@@ -102,8 +139,14 @@ class InstallerSettingsViewModel(
             showThirdPartyInstallerPicker()
             return
         }
-        _uiState.update { it.copy(mode = mode) }
-        viewModelScope.launch { controller.setMode(mode) }
+        _uiState.update {
+            // 手动切走别的模式时，静默安装开关同步关闭，避免开关与实际模式不一致
+            it.copy(mode = mode, shizukuSilentInstallEnabled = if (mode == InstallerMode.SHIZUKU) it.shizukuSilentInstallEnabled else false)
+        }
+        viewModelScope.launch {
+            controller.setMode(mode)
+            if (mode != InstallerMode.SHIZUKU) controller.setShizukuSilentInstallEnabled(false)
+        }
     }
 
     fun showThirdPartyInstallerPicker() {
@@ -145,11 +188,13 @@ class InstallerSettingsViewModel(
                 mode = InstallerMode.THIRD_PARTY,
                 thirdPartyInstallerPackage = candidate.packageName,
                 showInstallerPicker = false,
+                shizukuSilentInstallEnabled = false,
             )
         }
         viewModelScope.launch {
             controller.setThirdPartyInstallerPackage(candidate.packageName)
             controller.setMode(InstallerMode.THIRD_PARTY)
+            controller.setShizukuSilentInstallEnabled(false)
         }
     }
 

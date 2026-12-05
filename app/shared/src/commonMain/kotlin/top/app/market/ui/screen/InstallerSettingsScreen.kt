@@ -22,13 +22,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.koin.compose.koinInject
 import top.app.market.domain.model.installer.InstallerAttributionMode
 import top.app.market.domain.model.installer.InstallerMode
+import top.app.market.platform.UiPlatform
 import top.app.market.resources.Res
 import top.app.market.resources.cancel
+import top.app.market.resources.shizuku_adb_copied
+import top.app.market.resources.shizuku_copy_adb
+import top.app.market.resources.shizuku_open_download
+import top.app.market.resources.shizuku_silent_install
+import top.app.market.resources.shizuku_silent_install_summary
+import top.app.market.resources.shizuku_unavailable_steps
+import top.app.market.resources.shizuku_unavailable_title
 import top.app.market.resources.installer_attribution
 import top.app.market.resources.installer_attribution_auto
 import top.app.market.resources.installer_attribution_auto_summary
@@ -136,6 +146,20 @@ fun InstallerSettingsScreen(
                         selected = state.mode == InstallerMode.THIRD_PARTY,
                         onClick = viewModel::showThirdPartyInstallerPicker,
                     )
+                }
+            }
+
+            // Shizuku 静默安装开关：开 = 走 Shizuku 无感安装，关 = 恢复开之前的模式走普通安装。
+            if (state.installationSupported) {
+                item(key = "shizuku-silent") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        SwitchPreference(
+                            title = stringResource(Res.string.shizuku_silent_install),
+                            summary = stringResource(Res.string.shizuku_silent_install_summary),
+                            checked = state.shizukuSilentInstallEnabled,
+                            onCheckedChange = viewModel::setShizukuSilentInstall,
+                        )
+                    }
                 }
             }
 
@@ -285,6 +309,51 @@ fun InstallerSettingsScreen(
         }
     }
 
+    if (state.showShizukuUnavailableDialog) {
+        val uriHandler = LocalUriHandler.current
+        val uiPlatform = koinInject<UiPlatform>()
+        val adbCopiedText = stringResource(Res.string.shizuku_adb_copied)
+        WindowDialog(
+            show = state.showShizukuUnavailableDialog,
+            title = stringResource(Res.string.shizuku_unavailable_title),
+            onDismissRequest = viewModel::dismissShizukuUnavailableDialog,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.shizuku_unavailable_steps),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                Text(
+                    text = SHIZUKU_ADB_COMMAND,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    AppTextButton(
+                        text = stringResource(Res.string.shizuku_open_download),
+                        onClick = { uriHandler.openUri(SHIZUKU_DOWNLOAD_URL) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    AppTextButton(
+                        text = stringResource(Res.string.shizuku_copy_adb),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        onClick = {
+                            if (uiPlatform.copyText(SHIZUKU_ADB_COMMAND)) {
+                                uiPlatform.showToast(adbCopiedText)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+
     if (state.showCustomAttributionDialog) {
         var customInput by remember(state.showCustomAttributionDialog, state.attributionCustomPackage) {
             mutableStateOf(state.attributionCustomPackage)
@@ -340,3 +409,7 @@ private fun InstallerModeRow(
         radioButtonLocation = RadioButtonLocation.End,
     )
 }
+
+private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/"
+private const val SHIZUKU_ADB_COMMAND =
+    "adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh"

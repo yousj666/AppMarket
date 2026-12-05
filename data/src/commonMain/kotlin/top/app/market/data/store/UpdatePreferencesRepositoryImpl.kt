@@ -61,7 +61,7 @@ internal class UpdatePreferencesRepositoryImpl(
 
     private val _homePage = MutableStateFlow(HomePage.TODAY)
     override val homePage: StateFlow<HomePage> = _homePage.asStateFlow()
-    private val _searchSources = MutableStateFlow(AppSource.Default)
+    private val _searchSources = MutableStateFlow(AppSource.DefaultSearchSources)
     override val searchSources: StateFlow<Set<AppSource>> = _searchSources.asStateFlow()
     private val _todaySource = MutableStateFlow(AppSource.DefaultTodaySource)
     override val todaySource: StateFlow<AppSource> = _todaySource.asStateFlow()
@@ -75,6 +75,14 @@ internal class UpdatePreferencesRepositoryImpl(
     override val permanentIgnores: StateFlow<List<IgnoredUpdate>> = _permanentIgnores.asStateFlow()
     private val _onceIgnores = MutableStateFlow<List<IgnoredUpdate>>(emptyList())
     override val onceIgnores: StateFlow<List<IgnoredUpdate>> = _onceIgnores.asStateFlow()
+    private val _updateReminderEnabled = MutableStateFlow(true)
+    override val updateReminderEnabled: StateFlow<Boolean> = _updateReminderEnabled.asStateFlow()
+    private val _notifiedUpdateKeys = MutableStateFlow<Set<String>>(emptySet())
+    override val notifiedUpdateKeys: StateFlow<Set<String>> = _notifiedUpdateKeys.asStateFlow()
+    private val _receiveBetaUpdates = MutableStateFlow(false)
+    override val receiveBetaUpdates: StateFlow<Boolean> = _receiveBetaUpdates.asStateFlow()
+    private val _dismissedBetaVersionCode = MutableStateFlow(0L)
+    override val dismissedBetaVersionCode: StateFlow<Long> = _dismissedBetaVersionCode.asStateFlow()
 
     init {
         // observe 的首个发射即当前值，无需再串行读一遍
@@ -115,6 +123,14 @@ internal class UpdatePreferencesRepositoryImpl(
                 _permanentIgnores.value = parseIgnored(it)
             },
             observe("onceIgnores", preferences.observe(UpdatePreferenceKeys.OnceIgnores)) { _onceIgnores.value = parseIgnored(it) },
+            observe("updateReminderEnabled", preferences.observe(UpdatePreferenceKeys.UpdateReminderEnabled)) { _updateReminderEnabled.value = it },
+            observe("notifiedUpdateKeys", preferences.observe(UpdatePreferenceKeys.NotifiedUpdateKeys)) {
+                _notifiedUpdateKeys.value = parseNotifiedKeys(it)
+            },
+            observe("receiveBetaUpdates", preferences.observe(UpdatePreferenceKeys.ReceiveBetaUpdates)) { _receiveBetaUpdates.value = it },
+            observe("dismissedBetaVersionCode", preferences.observe(UpdatePreferenceKeys.DismissedBetaVersionCode)) {
+                _dismissedBetaVersionCode.value = it?.toLongOrNull() ?: 0L
+            },
         )
         scope.launch {
             arrivals.forEach { it.await() }
@@ -178,7 +194,7 @@ internal class UpdatePreferencesRepositoryImpl(
         preferences.put(UpdatePreferenceKeys.HomePage, value.token)
 
     override suspend fun setSearchSources(value: Set<AppSource>) =
-        preferences.put(UpdatePreferenceKeys.SearchSources, AppSource.serialize(value.ifEmpty { AppSource.Default }))
+        preferences.put(UpdatePreferenceKeys.SearchSources, AppSource.serialize(value.ifEmpty { AppSource.DefaultSearchSources }))
 
     override suspend fun setTodaySource(value: AppSource) =
         preferences.put(UpdatePreferenceKeys.TodaySource, value.todayOrDefault().token)
@@ -191,6 +207,23 @@ internal class UpdatePreferencesRepositoryImpl(
 
     override suspend fun setFDroidMirror(value: top.app.market.domain.model.preference.FDroidMirror) =
         preferences.put(UpdatePreferenceKeys.FDroidMirror, value.token)
+
+    override suspend fun setUpdateReminderEnabled(value: Boolean) =
+        preferences.put(UpdatePreferenceKeys.UpdateReminderEnabled, value)
+
+    override suspend fun setReceiveBetaUpdates(value: Boolean) =
+        preferences.put(UpdatePreferenceKeys.ReceiveBetaUpdates, value)
+
+    override suspend fun setDismissedBetaVersionCode(value: Long) =
+        preferences.put(UpdatePreferenceKeys.DismissedBetaVersionCode, value.toString())
+
+    override suspend fun markUpdatesNotified(keys: Set<String>) {
+        val merged = _notifiedUpdateKeys.value + keys
+        preferences.put(UpdatePreferenceKeys.NotifiedUpdateKeys, merged.joinToString(","))
+    }
+
+    private fun parseNotifiedKeys(value: String?): Set<String> =
+        value?.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet() ?: emptySet()
 
     override fun isIgnored(app: MarketAppInfo): Boolean {
         if (_permanentIgnores.value.any { it.packageName == app.packageName }) return true

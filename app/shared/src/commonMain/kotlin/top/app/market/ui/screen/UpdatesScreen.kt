@@ -65,12 +65,15 @@ import top.app.market.resources.no_updates
 import top.app.market.resources.num_updates_pending
 import top.app.market.resources.update
 import top.app.market.resources.update_all
+import top.app.market.resources.update_banner_dismiss
+import top.app.market.resources.update_banner_new
 import top.app.market.resources.update_check_failed
 import top.app.market.resources.updates_title
 import top.app.market.resources.version_transition
 import top.app.market.resources.version_transition_label
 import top.app.market.ui.component.AppActionButton
 import top.app.market.ui.component.AppButton
+import top.app.market.ui.component.AppTextButton
 import top.app.market.ui.component.AppIcon
 import top.app.market.ui.component.LoadingBox
 import top.app.market.ui.component.PageVerticalPadding
@@ -179,12 +182,39 @@ private fun UpdatesCardList(
     val totalUpdateSize = remember(updates) {
         updates.sumOf { app -> app.deltaSize.takeIf { it > 0 } ?: app.apkSize }
     }
+    // 更新横幅：本轮更新列表变化时重新出现，点“忽略”后本轮不再显示。
+    // 系统通知的“同一版本只提醒一次”由 UpdatesViewModel 的 notified keys 保证。
+    val updatesKey = remember(updates) {
+        updates.joinToString(",") { "${it.packageName}:${it.versionCode}" }
+    }
+    var bannerDismissed by remember(updatesKey) { mutableStateOf(false) }
     LazyColumn(
         state = listState,
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(0.dp),
         contentPadding = listPadding,
     ) {
+        if (!bannerDismissed) {
+            item(key = "update-banner") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.update_banner_new, updates.size),
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    AppTextButton(
+                        text = stringResource(Res.string.update_banner_dismiss),
+                        onClick = { bannerDismissed = true },
+                    )
+                }
+            }
+        }
         item(key = "summary") {
             // Play 风格：白底扁平汇总行 + 底部发丝线，不用卡片。
             Column(modifier = Modifier.fillMaxWidth()) {

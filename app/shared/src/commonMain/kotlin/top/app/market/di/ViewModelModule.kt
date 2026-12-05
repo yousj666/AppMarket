@@ -1,7 +1,11 @@
 package top.app.market.di
 
+import top.app.market.viewmodel.AccountViewModel
 import top.app.market.viewmodel.AppDetailViewModel
 import top.app.market.viewmodel.AppUpdateViewModel
+import top.app.market.viewmodel.BetaUpdateViewModel
+import top.app.market.viewmodel.RankingViewModel
+import top.app.market.viewmodel.WishlistViewModel
 import top.app.market.viewmodel.CategoryViewModel
 import top.app.market.viewmodel.DeviceProfileViewModel
 import top.app.market.viewmodel.DownloadingAppsViewModel
@@ -34,4 +38,8 @@ val viewModelModule = module {
     viewModelOf(::TodayViewModel)
     viewModelOf(::CategoryViewModel)
     viewModelOf(::AppUpdateViewModel)
+    viewModelOf(::WishlistViewModel)
+    viewModelOf(::RankingViewModel)
+    viewModelOf(::AccountViewModel)
+    viewModelOf(::BetaUpdateViewModel)
 }

@@ -32,12 +32,20 @@ import top.app.market.domain.model.theme.ThemeColorSpec
 import top.app.market.domain.model.theme.ThemePaletteStyle
 import top.app.market.domain.model.preference.HomePage
 import top.app.market.domain.repository.ThemePreferencesRepository
+import top.app.market.domain.repository.UserAccountRepository
 import top.app.market.platform.isBlurSettingSupported
 import top.app.market.platform.isPredictiveBackSupported
 import top.app.market.resources.Res
 import top.app.market.resources.about
 import top.app.market.resources.about_summary
+import top.app.market.resources.account
+import top.app.market.resources.account_guest
+import top.app.market.resources.account_logged_in_as
+import top.app.market.resources.account_need_login_beta
+import top.app.market.resources.account_summary
 import top.app.market.resources.app_detail
+import top.app.market.resources.beta_updates
+import top.app.market.resources.beta_updates_summary
 import top.app.market.resources.device_profile
 import top.app.market.resources.device_profile_summary
 import top.app.market.resources.downloading_apps
@@ -80,10 +88,13 @@ import top.app.market.resources.language_zh_hk
 import top.app.market.resources.language_zh_tw
 import top.app.market.resources.manual_update
 import top.app.market.resources.manual_update_summary
+import top.app.market.resources.my_section
 import top.app.market.resources.nav_search
 import top.app.market.resources.nav_settings
 import top.app.market.resources.nav_today
 import top.app.market.resources.nav_updates
+import top.app.market.resources.ranking
+import top.app.market.resources.ranking_summary
 import top.app.market.resources.remove_search_ads
 import top.app.market.resources.remove_search_ads_summary
 import top.app.market.resources.saved_packages
@@ -158,14 +169,20 @@ import top.app.market.resources.today_source
 import top.app.market.resources.today_source_summary
 import top.app.market.resources.update_history
 import top.app.market.resources.update_history_summary
+import top.app.market.resources.update_reminder
+import top.app.market.resources.update_reminder_summary
 import top.app.market.resources.update_source
 import top.app.market.resources.update_source_summary
+import top.app.market.resources.wishlist
+import top.app.market.resources.wishlist_summary
 import top.app.market.resources.xiaomi_island_optimization
 import top.app.market.resources.xiaomi_island_optimization_summary
 import top.app.market.ui.component.CardSegmentContainer
 import top.app.market.ui.component.MainTabScaffold
 import top.app.market.ui.component.PageVerticalPadding
 import top.app.market.ui.component.SectionTitle
+import top.app.market.ui.navigation.LocalNavigator
+import top.app.market.ui.navigation.Route
 import top.app.market.ui.util.appSourceLabel
 import top.app.market.viewmodel.InstallerSettingsViewModel
 import top.app.market.viewmodel.InstallerSettingsUiState
@@ -227,6 +244,12 @@ fun SettingsTab(
     val themeColorSpec by themePreferences.colorSpec.collectAsStateWithLifecycle()
     val amoledDark by themePreferences.amoledDark.collectAsStateWithLifecycle()
     val themeSeedColor by themePreferences.seedColor.collectAsStateWithLifecycle()
+    // 愿望单 / 排行榜 / 账号入口经 LocalNavigator 跳转，不改底栏与 MainScreen 签名。
+    val navigator = LocalNavigator.current
+    val accountRepository = koinInject<UserAccountRepository>()
+    val currentEmail by accountRepository.currentEmail.collectAsStateWithLifecycle()
+    val updateReminderEnabled by updatesViewModel.updateReminderEnabled.collectAsStateWithLifecycle()
+    val receiveBetaUpdates by updatesViewModel.receiveBetaUpdates.collectAsStateWithLifecycle()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     // 多选来源的能力取并集：任一来源支持，相关开关就出现。
@@ -272,6 +295,9 @@ fun SettingsTab(
         enableFloatingBottomBarBlur = enableFloatingBottomBarBlur,
         enableNavigationBadge = enableNavigationBadge,
         enablePredictiveBack = enablePredictiveBack,
+        updateReminderEnabled = updateReminderEnabled,
+        receiveBetaUpdates = receiveBetaUpdates,
+        currentEmail = currentEmail,
         onNavigateDeviceProfile = onNavigateDeviceProfile,
         onNavigateInstaller = onNavigateInstaller,
         onNavigateIgnored = onNavigateIgnored,
@@ -406,6 +432,23 @@ fun SettingsTab(
                                 summary = stringResource(Res.string.show_system_apps_summary),
                                 checked = updatesState.showSystemUpdates,
                                 onCheckedChange = updatesViewModel::setShowSystemUpdates,
+                            )
+                            SwitchPreference(
+                                title = stringResource(Res.string.update_reminder),
+                                summary = stringResource(Res.string.update_reminder_summary),
+                                checked = updateReminderEnabled,
+                                onCheckedChange = updatesViewModel::setUpdateReminderEnabled,
+                            )
+                            SwitchPreference(
+                                title = stringResource(Res.string.beta_updates),
+                                summary = if (currentEmail == null) {
+                                    stringResource(Res.string.account_need_login_beta)
+                                } else {
+                                    stringResource(Res.string.beta_updates_summary)
+                                },
+                                checked = receiveBetaUpdates,
+                                enabled = currentEmail != null,
+                                onCheckedChange = updatesViewModel::setReceiveBetaUpdates,
                             )
                             if (installerState.deltaUpdateSupported && selectedUpdateSource.capabilities.supportsDeltaUpdates) {
                                 SwitchPreference(
@@ -546,6 +589,30 @@ fun SettingsTab(
                         }
                     }
                 }
+                item { SectionTitle(text = stringResource(Res.string.my_section)) }
+                item {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        ArrowPreference(
+                            title = stringResource(Res.string.wishlist),
+                            summary = stringResource(Res.string.wishlist_summary),
+                            onClick = { navigator.push(Route.Wishlist) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(Res.string.ranking),
+                            summary = stringResource(Res.string.ranking_summary),
+                            onClick = { navigator.push(Route.Ranking) },
+                        )
+                        ArrowPreference(
+                            title = stringResource(Res.string.account),
+                            summary = if (currentEmail != null) {
+                                stringResource(Res.string.account_logged_in_as, currentEmail!!)
+                            } else {
+                                stringResource(Res.string.account_summary)
+                            },
+                            onClick = { navigator.push(Route.Account) },
+                        )
+                    }
+                }
                 item { SectionTitle(text = stringResource(Res.string.general)) }
                 item {
                     // 桌面端无「更新」页，且根据用户启用的分頁相應剔除
@@ -581,6 +648,22 @@ fun SettingsTab(
                             onSelectedIndexChange = { index ->
                                 coroutineScope.launch {
                                     themePreferences.setAppLanguage(languageOptions[index].code)
+                                }
+                            },
+                        )
+                        // 夜间模式：跟随系统 / 浅色 / 深色；AMOLED 纯黑仍在主题页做附加选项。
+                        WindowDropdownPreference(
+                            title = stringResource(Res.string.theme_dark_mode),
+                            summary = stringResource(Res.string.theme_summary),
+                            items = listOf(
+                                stringResource(Res.string.theme_dark_mode_system),
+                                stringResource(Res.string.theme_dark_mode_light),
+                                stringResource(Res.string.theme_dark_mode_dark),
+                            ),
+                            selectedIndex = ThemeColorMode.entries.indexOf(themeColorMode).coerceAtLeast(0),
+                            onSelectedIndexChange = { index ->
+                                coroutineScope.launch {
+                                    ThemeColorMode.entries.getOrNull(index)?.let { themePreferences.setColorMode(it) }
                                 }
                             },
                         )
@@ -745,6 +828,9 @@ private fun settingsSearchEntries(
     enableFloatingBottomBarBlur: Boolean,
     enableNavigationBadge: Boolean,
     enablePredictiveBack: Boolean,
+    updateReminderEnabled: Boolean,
+    receiveBetaUpdates: Boolean,
+    currentEmail: String?,
     onNavigateDeviceProfile: () -> Unit,
     onNavigateInstaller: () -> Unit,
     onNavigateIgnored: () -> Unit,
@@ -894,7 +980,52 @@ private fun settingsSearchEntries(
                     onClick = onNavigateUpdateHistory,
                 )
             )
+            add(
+                switchEntry(
+                    title = stringResource(Res.string.update_reminder),
+                    summary = stringResource(Res.string.update_reminder_summary),
+                    checked = updateReminderEnabled,
+                    scope = coroutineScope,
+                ) { updatesViewModel.setUpdateReminderEnabled(it) }
+            )
+            if (currentEmail != null) {
+                add(
+                    switchEntry(
+                        title = stringResource(Res.string.beta_updates),
+                        summary = stringResource(Res.string.beta_updates_summary),
+                        checked = receiveBetaUpdates,
+                        scope = coroutineScope,
+                    ) { updatesViewModel.setReceiveBetaUpdates(it) }
+                )
+            }
         }
+        // 我的：愿望单 / 排行榜 / 账号（搜索也能找到入口）。
+        val navigator = LocalNavigator.current
+        add(
+            SettingsSearchEntry.Link(
+                title = stringResource(Res.string.wishlist),
+                summary = stringResource(Res.string.wishlist_summary),
+                onClick = { navigator.push(Route.Wishlist) },
+            )
+        )
+        add(
+            SettingsSearchEntry.Link(
+                title = stringResource(Res.string.ranking),
+                summary = stringResource(Res.string.ranking_summary),
+                onClick = { navigator.push(Route.Ranking) },
+            )
+        )
+        add(
+            SettingsSearchEntry.Link(
+                title = stringResource(Res.string.account),
+                summary = if (currentEmail != null) {
+                    stringResource(Res.string.account_logged_in_as, currentEmail)
+                } else {
+                    stringResource(Res.string.account_summary)
+                },
+                onClick = { navigator.push(Route.Account) },
+            )
+        )
         if (searchCapabilities.supportsSearchAdsFilter) {
             add(
                 switchEntry(

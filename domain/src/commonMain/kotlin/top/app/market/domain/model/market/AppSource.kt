@@ -1,6 +1,9 @@
 package top.app.market.domain.model.market
 
+import kotlinx.serialization.Serializable
+
 /** 搜索结果来源。[MarketAppInfo.appId] 语义随来源而变，均为对应商店的站内应用 id。 */
+@Serializable
 enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     XIAOMI(
         "xiaomi",
@@ -186,6 +189,13 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     companion object {
         val Default: Set<AppSource> = setOf(WANDOUJIA, COOLAPK, APKPURE)
 
+        /**
+         * 搜索来源默认值：全部 14 个来源。搜一个词必须把各来源的结果都汇总出来，
+         * 不能只用 3 个默认源——否则像 Muse 这种境外应用只剩 APKPure 一家回结果，
+         * 看起来就像“只出来那一个”。用户在设置里仍可多选缩小范围。
+         */
+        val DefaultSearchSources: Set<AppSource> = entries.toSet()
+
         /** 今日页内容来源默认值；须为声明了 [SourceCapabilities.supportsTodayFeed] 的源。 */
         val DefaultTodaySource: AppSource = XIAOMI
 
@@ -199,12 +209,12 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
         val DefaultUpdateSource: AppSource = XIAOMI
 
         fun parse(raw: String?): Set<AppSource> {
-            if (raw.isNullOrBlank()) return Default
+            if (raw.isNullOrBlank()) return DefaultSearchSources
             // 多选：按枚举顺序保留全部有效来源；无有效来源时回退默认。
             val selected = entries.filter { source ->
                 raw.split(',').any { it.trim() == source.token }
             }.toSet()
-            return selected.ifEmpty { Default }
+            return selected.ifEmpty { DefaultSearchSources }
         }
 
         fun serialize(sources: Set<AppSource>): String =

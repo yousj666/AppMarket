@@ -82,6 +82,8 @@ import top.app.market.ui.component.AppRow
 import top.app.market.ui.component.LoadingBox
 import top.app.market.ui.component.PageVerticalPadding
 import top.app.market.ui.model.AppActionKind
+import top.app.market.ui.model.SearchRow
+import top.app.market.ui.util.appSourceLabel
 import top.app.market.ui.util.installActionText
 import top.app.market.viewmodel.SearchUiState
 import top.app.market.viewmodel.SearchViewModel
@@ -441,31 +443,58 @@ private fun SearchResultsList(
             }
         }
 
-        items(state.results, key = { it.app.packageName }) { item ->
-            val app = item.app
-            val packageName = app.packageName
-            val downloadState by remember(packageName) {
-                derivedStateOf { downloadStates.value[packageName] }
+        items(
+            state.results,
+            key = { row ->
+                when (row) {
+                    is SearchRow.Header -> "header:${row.source.token}"
+                    is SearchRow.App -> row.item.app.packageName
+                }
+            },
+            contentType = { row -> if (row is SearchRow.Header) "header" else "app" },
+        ) { row ->
+            when (row) {
+                is SearchRow.Header -> {
+                    Text(
+                        text = appSourceLabel(row.source) + " · ${row.count}",
+                        style = MiuixTheme.textStyles.title4,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
+
+                is SearchRow.App -> {
+                    val item = row.item
+                    val app = item.app
+                    val packageName = app.packageName
+                    val downloadState by remember(packageName) {
+                        derivedStateOf { downloadStates.value[packageName] }
+                    }
+                    AppRow(
+                        app = app,
+                        modifier = Modifier.animateItem(placementSpec = null),
+                        actionText = when (item.actionKind) {
+                            AppActionKind.INSTALL -> installText
+                            AppActionKind.UPDATE -> updateText
+                            AppActionKind.OPEN -> openText
+                            AppActionKind.RESERVE -> reserveText
+                        },
+                        actionKind = item.actionKind,
+                        downloadState = downloadState,
+                        onOpenDetail = { onOpenDetail(app) },
+                        onAction = { viewModel.onAction(item) },
+                        onResumeDownload = { viewModel.download(app, item.actionKind == AppActionKind.UPDATE) },
+                        onInstallDownloaded = viewModel::installDownloaded,
+                        onCancel = viewModel::cancelDownload,
+                        showSearchTags = true,
+                        // 分组头已标明来源，行内不再重复贴来源标签。
+                        showSourceTag = false,
+                    )
+                }
             }
-            AppRow(
-                app = app,
-                modifier = Modifier.animateItem(placementSpec = null),
-                actionText = when (item.actionKind) {
-                    AppActionKind.INSTALL -> installText
-                    AppActionKind.UPDATE -> updateText
-                    AppActionKind.OPEN -> openText
-                    AppActionKind.RESERVE -> reserveText
-                },
-                actionKind = item.actionKind,
-                downloadState = downloadState,
-                onOpenDetail = { onOpenDetail(app) },
-                onAction = { viewModel.onAction(item) },
-                onResumeDownload = { viewModel.download(app, item.actionKind == AppActionKind.UPDATE) },
-                onInstallDownloaded = viewModel::installDownloaded,
-                onCancel = viewModel::cancelDownload,
-                showSearchTags = true,
-                showSourceTag = state.sources.size > 1,
-            )
         }
 
         if (state.loadingMore) {

@@ -29,6 +29,12 @@ class DesktopUiPlatform : UiPlatform {
         ShareResult.Copied
     }.getOrDefault(ShareResult.Failed)
 
+    override fun copyText(text: String): Boolean = runCatching {
+        Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+        lastClipboardText = text
+        true
+    }.getOrDefault(false)
+
     override fun showToast(message: String) {
         println("[toast] $message")
     }

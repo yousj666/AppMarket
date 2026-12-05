@@ -374,4 +374,78 @@
     <string name="update_download_mirror">Fast download (Mirror)</string>
     <string name="update_download_official">Official download</string>
     <string name="update_later">Later</string>
+
+    <!-- Wishlist -->
+    <string name="wishlist">Wishlist</string>
+    <string name="wishlist_summary">Apps you saved for later</string>
+    <string name="wishlist_empty">No favorites yet</string>
+    <string name="wishlist_empty_summary">Tap the heart on an app’s detail page to save it here.</string>
+    <string name="wishlist_added">Added to wishlist</string>
+    <string name="wishlist_removed">Removed from wishlist</string>
+    <string name="wishlist_remove">Remove</string>
+    <string name="my_section">My</string>
+    <string name="wishlist_status_not_installed">Not installed</string>
+    <string name="wishlist_status_installed">Installed</string>
+    <string name="wishlist_status_update">Update available</string>
+
+    <!-- Update reminders -->
+    <string name="update_reminder">Update reminders</string>
+    <string name="update_reminder_summary">Notify me when an installed app has an update</string>
+    <string name="update_notification_title">Updates available</string>
+    <string name="update_notification_text">%1$d apps have updates</string>
+    <string name="update_banner_new">%1$d new updates</string>
+    <string name="update_banner_dismiss">Dismiss</string>
+
+    <!-- Rankings -->
+    <string name="ranking">Rankings</string>
+    <string name="ranking_summary">Hot and new charts from every store</string>
+    <string name="ranking_no_data">No chart from this store right now</string>
+
+    <!-- Account (local only) -->
+    <string name="account">Account</string>
+    <string name="account_summary">Sign in to try new features first and get beta builds</string>
+    <string name="account_guest">Guest mode</string>
+    <string name="account_guest_summary">You can use all features without an account.</string>
+    <string name="account_logged_in_as">Signed in as %1$s</string>
+    <string name="account_email">Email</string>
+    <string name="account_password">Password</string>
+    <string name="account_password_confirm">Confirm password</string>
+    <string name="account_register">Register</string>
+    <string name="account_login">Log in</string>
+    <string name="account_logout">Log out</string>
+    <string name="account_register_title">Create account</string>
+    <string name="account_login_title">Log in</string>
+    <string name="account_benefits_title">Why register?</string>
+    <string name="account_benefit_beta">Be first to try new features</string>
+    <string name="account_benefit_beta_summary">Registered users get beta builds before public release.</string>
+    <string name="account_benefit_sync">Cloud sync (coming soon)</string>
+    <string name="account_benefit_sync_summary">Once cloud sync launches, your wishlist and settings will sync across devices.</string>
+    <string name="account_cloud_sync">Cloud sync</string>
+    <string name="account_cloud_sync_summary">Sync wishlist and settings across devices (coming soon)</string>
+    <string name="account_error_invalid_email">Enter a valid email address</string>
+    <string name="account_error_password_short">Password must be at least 6 characters</string>
+    <string name="account_error_password_mismatch">Passwords don’t match</string>
+    <string name="account_error_email_exists">This email is already registered on this device</string>
+    <string name="account_error_wrong_password">Wrong email or password</string>
+    <string name="account_error_no_account">No account with this email on this device</string>
+    <string name="account_register_success">Account created</string>
+    <string name="account_login_success">Welcome back</string>
+    <string name="account_logout_success">Signed out</string>
+    <string name="account_need_login_beta">Log in to receive beta builds</string>
+
+    <!-- Beta builds -->
+    <string name="beta_updates">Receive beta builds</string>
+    <string name="beta_updates_summary">Get test builds before public release (account required)</string>
+    <string name="beta_dialog_title">New beta available</string>
+    <string name="beta_dialog_update_now">Update now</string>
+    <string name="beta_downloading">Downloading beta build…</string>
+
+    <!-- Shizuku silent install -->
+    <string name="shizuku_silent_install">Silent install via Shizuku</string>
+    <string name="shizuku_silent_install_summary">Install without the system confirmation dialog</string>
+    <string name="shizuku_unavailable_title">Shizuku is not available</string>
+    <string name="shizuku_unavailable_steps">1. Install the Shizuku app\n2. Connect your phone to a computer and run the ADB command below\n3. Open Shizuku and tap Start</string>
+    <string name="shizuku_open_download">Open download page</string>
+    <string name="shizuku_copy_adb">Copy ADB command</string>
+    <string name="shizuku_adb_copied">ADB command copied</string>
 </resources>

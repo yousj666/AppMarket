@@ -24,4 +24,8 @@ object UpdatePreferenceKeys {
     val PermanentIgnores = StringPreferenceKey(NS, "permanent_ignores")
     val OnceIgnores = StringPreferenceKey(NS, "once_ignores")
     val CachedUpdates = StringPreferenceKey(NS, "cached_updates")
+    val UpdateReminderEnabled = BooleanPreferenceKey(NS, "update_reminder_enabled", default = true)
+    val NotifiedUpdateKeys = StringPreferenceKey(NS, "notified_update_keys")
+    val ReceiveBetaUpdates = BooleanPreferenceKey(NS, "receive_beta_updates", default = false)
+    val DismissedBetaVersionCode = StringPreferenceKey(NS, "dismissed_beta_version_code")
 }

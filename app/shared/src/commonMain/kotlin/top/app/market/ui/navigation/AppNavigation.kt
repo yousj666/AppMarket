@@ -1,5 +1,12 @@
 ﻿package top.app.market.ui.navigation
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -7,13 +14,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.jetbrains.compose.resources.stringResource
+import top.app.market.domain.model.beta.BetaRelease
 import top.app.market.domain.model.market.AppSource
 import top.app.market.domain.model.market.MarketLink
 import top.app.market.domain.model.update.IgnoredUpdate
+import top.app.market.resources.Res
+import top.app.market.resources.beta_dialog_title
+import top.app.market.resources.beta_dialog_update_now
+import top.app.market.resources.update_later
+import top.app.market.ui.component.AppButton
+import top.app.market.ui.component.AppTextButton
 import top.app.market.ui.screen.AboutScreen
+import top.app.market.ui.screen.AccountScreen
 import top.app.market.ui.screen.AppDetailScreen
 import top.app.market.ui.screen.DeviceProfileScreen
 import top.app.market.ui.screen.DownloadingAppsScreen
@@ -21,11 +40,17 @@ import top.app.market.ui.screen.HistoricalVersionsScreen
 import top.app.market.ui.screen.IgnoredAppsScreen
 import top.app.market.ui.screen.InstallerSettingsScreen
 import top.app.market.ui.screen.ManualUpdateScreen
+import top.app.market.ui.screen.RankingScreen
 import top.app.market.ui.screen.SavedPackagesScreen
 import top.app.market.ui.screen.ThemeSettingsScreen
 import top.app.market.ui.screen.TodayArticleScreen
 import top.app.market.ui.screen.UpdateHistoryScreen
+import top.app.market.ui.screen.WishlistScreen
+import top.app.market.viewmodel.AccountViewModel
 import top.app.market.viewmodel.AppDetailViewModel
+import top.app.market.viewmodel.BetaUpdateViewModel
+import top.app.market.viewmodel.RankingViewModel
+import top.app.market.viewmodel.WishlistViewModel
 import top.app.market.viewmodel.DeviceProfileViewModel
 import top.app.market.viewmodel.DownloadingAppsViewModel
 import top.app.market.viewmodel.HistoricalVersionsViewModel
@@ -40,11 +65,14 @@ import top.app.market.viewmodel.TodayViewModel
 import top.app.market.viewmodel.UpdateHistoryViewModel
 import top.app.market.viewmodel.UpdatesViewModel
 import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun AppNavigation(
@@ -65,6 +93,11 @@ fun AppNavigation(
     val installerSettingsViewModel = koinViewModel<InstallerSettingsViewModel>()
     val todayViewModel = koinViewModel<TodayViewModel>()
     val categoryViewModel = koinViewModel<CategoryViewModel>()
+    val betaViewModel = koinViewModel<BetaUpdateViewModel>()
+    val betaRelease by betaViewModel.release.collectAsStateWithLifecycle()
+
+    // 测试版只在应用前台检查一次；弹窗条件由 BetaUpdateViewModel 守门。
+    LaunchedEffect(Unit) { betaViewModel.checkOnce() }
     val swipeBackDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
         NavSwipeDirection.RightToLeft
     } else {
@@ -95,6 +128,11 @@ fun AppNavigation(
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
         ClipboardLinkPrompt(onOpen = { navigator.openMarketLink(it) })
+        BetaUpdateDialog(
+            release = betaRelease,
+            onDownload = betaViewModel::downloadNow,
+            onDismiss = { betaRelease?.let(betaViewModel::dismiss) },
+        )
         NavDisplay(
             backStack = backStack,
             onBack = { navigator.pop() },
@@ -261,6 +299,89 @@ fun AppNavigation(
                 val vm = koinViewModel<ThemeSettingsViewModel>()
                 ThemeSettingsScreen(vm, onBack = { navigator.pop() })
             }
+            entry<Route.Wishlist>(swipeDismiss = swipeBackDirection) {
+                val vm = koinViewModel<WishlistViewModel>()
+                WishlistScreen(
+                    viewModel = vm,
+                    onOpenDetail = {
+                        navigator.push(
+                            Route.AppDetail(
+                                it.appId,
+                                it.packageName,
+                                it.displayName,
+                                source = it.source,
+                            )
+                        )
+                    },
+                    onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.Ranking>(swipeDismiss = swipeBackDirection) {
+                val vm = koinViewModel<RankingViewModel>()
+                RankingScreen(
+                    viewModel = vm,
+                    onOpenDetail = {
+                        navigator.push(
+                            Route.AppDetail(
+                                it.appId,
+                                it.packageName,
+                                it.displayName,
+                                source = it.source,
+                            )
+                        )
+                    },
+                    onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.Account>(swipeDismiss = swipeBackDirection) {
+                val vm = koinViewModel<AccountViewModel>()
+                AccountScreen(viewModel = vm, onBack = { navigator.pop() })
+            }
+        }
+    }
+}
+
+/**
+ * 测试版弹窗：新测试版 + 更新日志 + [立即更新][稍后再说]。
+ * 立即更新走现有下载管理器下载 APK、走现有安装流程；测试版不走 GitHub。
+ */
+@Composable
+private fun BetaUpdateDialog(
+    release: BetaRelease?,
+    onDownload: (BetaRelease) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (release == null) return
+    WindowDialog(
+        show = true,
+        title = stringResource(Res.string.beta_dialog_title) +
+            " v" + release.versionName.ifBlank { release.versionCode.toString() },
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SelectionContainer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 280.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = release.changelog,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+            AppButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(Res.string.beta_dialog_update_now),
+                onClick = { onDownload(release) },
+            )
+            AppTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(Res.string.update_later),
+                onClick = onDismiss,
+            )
         }
     }
 }

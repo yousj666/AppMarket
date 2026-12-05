@@ -55,10 +55,15 @@ class DesktopInstallerPreferencesRepositoryImpl : InstallerPreferencesRepository
     override suspend fun setAttributionMode(mode: InstallerAttributionMode) {}
     override suspend fun attributionCustomPackage(): String = ""
     override suspend fun setAttributionCustomPackage(packageName: String) {}
+    override suspend fun shizukuSilentInstallEnabled(): Boolean = false
+    override suspend fun setShizukuSilentInstallEnabled(enabled: Boolean) {}
+    override suspend fun shizukuPreviousMode(): InstallerMode = InstallerMode.STANDARD
+    override suspend fun setShizukuPreviousMode(mode: InstallerMode) {}
 }
 
 class DesktopInstallerDiscoveryRepositoryImpl : InstallerDiscoveryRepository {
     override suspend fun listCandidates(): List<InstallerCandidate> = emptyList()
+    override suspend fun isShizukuAvailable(): Boolean = false
 }
 
 class DesktopSavedPackageRepositoryImpl : SavedPackageRepository {

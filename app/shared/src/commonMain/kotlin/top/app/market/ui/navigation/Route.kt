@@ -54,4 +54,13 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object ThemeSettings : Route
+
+    @Serializable
+    data object Wishlist : Route
+
+    @Serializable
+    data object Ranking : Route
+
+    @Serializable
+    data object Account : Route
 }

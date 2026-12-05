@@ -13,6 +13,15 @@ interface UiPlatform {
     /** 分享一段文本：移动端拉起系统分享面板，桌面端复制到剪贴板。 */
     fun shareText(text: String): ShareResult = ShareResult.Unsupported
 
+    /** 复制一段文本到剪贴板；不支持时返回 false。 */
+    fun copyText(text: String): Boolean = false
+
+    /**
+     * 已装应用查到更新时发一条系统通知。调用方已按“同一版本只提醒一次”去重，
+     * 文案由调用方按当前语言拼好；未授权通知或平台不支持时静默跳过，不抛错。
+     */
+    fun notifyUpdatesAvailable(title: String, text: String) {}
+
     /** 读取剪贴板文本；剪贴板自上次读取后没有变化时返回 null，避免重复读取（Android 每次读取会提示用户）。 */
     suspend fun readNewClipboardText(): String? = null
 }

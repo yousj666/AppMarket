@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -61,7 +62,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
@@ -171,6 +175,7 @@ import top.app.market.ui.util.localDateOf
 import top.app.market.ui.util.splitAppDisplayName
 import top.app.market.ui.util.topRegionLuminance
 import top.app.market.viewmodel.AppDetailViewModel
+import top.app.market.viewmodel.WishlistViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -181,6 +186,7 @@ import kotlinx.datetime.number
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
@@ -233,6 +239,8 @@ fun AppDetailScreen(
     onBack: () -> Unit,
 ) {
     val uiPlatform = koinInject<UiPlatform>()
+    val wishlistViewModel = koinViewModel<WishlistViewModel>()
+    val wishlistedPackages by wishlistViewModel.wishlistedPackages.collectAsStateWithLifecycle()
     LaunchedEffect(appId, packageName, externalQuery, source) {
         viewModel.load(appId, packageName, externalQuery, source)
     }
@@ -375,6 +383,29 @@ fun AppDetailScreen(
                             onCancel = viewModel::cancelDownload,
                             minHeight = 32.dp,
                         )
+                    }
+                    if (current != null) {
+                        // 收藏按钮：爱心，收藏后实心 + 主色。
+                        val isWishlisted = current.app.packageName in wishlistedPackages
+                        Box(modifier = Modifier.padding(end = 8.dp)) {
+                            IconButton(
+                                onClick = { wishlistViewModel.toggle(current.app) },
+                                backgroundColor = MiuixTheme.colorScheme.secondaryVariant,
+                                cornerRadius = 100.dp,
+                                minHeight = 32.dp,
+                                minWidth = 32.dp,
+                            ) {
+                                HeartIcon(
+                                    filled = isWishlisted,
+                                    tint = if (isWishlisted) {
+                                        MiuixTheme.colorScheme.primary
+                                    } else {
+                                        MiuixTheme.colorScheme.onSecondaryVariant
+                                    },
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                     if (current != null) {
                         DetailMoreMenu(
@@ -1457,6 +1488,44 @@ private fun AppDetailHeading(
                 onClearDownload = onClearDownload,
             )
         }
+    }
+}
+
+/**
+ * 爱心图标（Canvas 自画，不依赖图标库有没有心形）：
+ * 已收藏 = 实心主色，未收藏 = 描边灰色。
+ */
+@Composable
+private fun HeartIcon(
+    filled: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val path = heartPath(size)
+        if (filled) {
+            drawPath(path, color = tint, style = Fill)
+        } else {
+            drawPath(path, color = tint, style = Stroke(width = size.width / 24f * 1.8f))
+        }
+    }
+}
+
+/** 24×24 坐标系的标准心形，等比缩放到画布。 */
+private fun heartPath(size: Size): Path {
+    val sx = size.width / 24f
+    val sy = size.height / 24f
+    return Path().apply {
+        moveTo(12f * sx, 21.35f * sy)
+        lineTo(10.55f * sx, 20.03f * sy)
+        cubicTo(5.4f * sx, 15.36f * sy, 2f * sx, 12.28f * sy, 2f * sx, 8.5f * sy)
+        cubicTo(2f * sx, 5.42f * sy, 4.42f * sx, 3f * sy, 7.5f * sx, 3f * sy)
+        cubicTo(9.24f * sx, 3f * sy, 10.91f * sx, 3.81f * sy, 12f * sx, 5.09f * sy)
+        cubicTo(13.09f * sx, 3.81f * sy, 14.76f * sx, 3f * sy, 16.5f * sx, 3f * sy)
+        cubicTo(19.58f * sx, 3f * sy, 22f * sx, 5.42f * sy, 22f * sx, 8.5f * sy)
+        cubicTo(22f * sx, 12.28f * sy, 18.6f * sx, 15.36f * sy, 13.45f * sx, 20.03f * sy)
+        lineTo(12f * sx, 21.35f * sy)
+        close()
     }
 }
 

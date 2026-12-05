@@ -18,4 +18,6 @@ internal object InstallerPreferenceKeys {
     val XiaomiIslandOptimization = BooleanPreferenceKey(Namespace, "xiaomi_island_optimization")
     val AttributionMode = StringPreferenceKey(Namespace, "attribution_mode")
     val AttributionCustomPackage = StringPreferenceKey(Namespace, "attribution_custom_pkg")
+    val ShizukuSilentInstall = BooleanPreferenceKey(Namespace, "shizuku_silent_install", default = false)
+    val ShizukuPreviousMode = StringPreferenceKey(Namespace, "shizuku_previous_mode")
 }

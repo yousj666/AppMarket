@@ -7,9 +7,18 @@ import kotlin.test.assertTrue
 
 class AppSourceTest {
     @Test
-    fun legacyMultiSelectionMigratesToSingleSource() {
-        assertEquals(setOf(AppSource.XIAOMI), AppSource.parse("xiaomi,vivo"))
+    fun multiSelectionKeepsAllValidSources() {
+        assertEquals(setOf(AppSource.XIAOMI, AppSource.VIVO), AppSource.parse("xiaomi,vivo"))
         assertEquals(setOf(AppSource.WANDOUJIA), AppSource.parse("wandoujia"))
+    }
+
+    @Test
+    fun searchDefaultsToAllSources() {
+        // 搜索默认查全部 14 个来源：搜一个词必须把各来源结果都汇总出来。
+        assertEquals(AppSource.entries.toSet(), AppSource.DefaultSearchSources)
+        assertEquals(AppSource.entries.toSet(), AppSource.parse(null))
+        assertEquals(AppSource.entries.toSet(), AppSource.parse(""))
+        assertEquals(AppSource.entries.toSet(), AppSource.parse("not-a-source"))
     }
 
     @Test

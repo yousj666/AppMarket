@@ -28,6 +28,18 @@ interface UpdatePreferencesRepository {
     val fdroidMirror: StateFlow<top.app.market.domain.model.preference.FDroidMirror>
     val permanentIgnores: StateFlow<List<IgnoredUpdate>>
     val onceIgnores: StateFlow<List<IgnoredUpdate>>
+
+    /** “更新提醒”总开关（默认开）：已装应用查到更新时提醒一次。 */
+    val updateReminderEnabled: StateFlow<Boolean>
+
+    /** 已提醒过的 “包名:versionCode”，同一版本只提醒一次。 */
+    val notifiedUpdateKeys: StateFlow<Set<String>>
+
+    /** 是否接收测试版推送（默认关；需登录账号才生效）。 */
+    val receiveBetaUpdates: StateFlow<Boolean>
+
+    /** 用户点过“稍后再说”的测试版 versionCode，同一版不再弹窗。 */
+    val dismissedBetaVersionCode: StateFlow<Long>
     suspend fun setShowSystemUpdates(value: Boolean)
     suspend fun setRemoveSearchAds(value: Boolean)
     suspend fun setFilterQuickGames(value: Boolean)
@@ -47,6 +59,10 @@ interface UpdatePreferencesRepository {
     suspend fun setCategorySource(value: AppSource)
     suspend fun setUpdateSource(value: AppSource)
     suspend fun setFDroidMirror(value: top.app.market.domain.model.preference.FDroidMirror)
+    suspend fun setUpdateReminderEnabled(value: Boolean)
+    suspend fun setReceiveBetaUpdates(value: Boolean)
+    suspend fun setDismissedBetaVersionCode(value: Long)
+    suspend fun markUpdatesNotified(keys: Set<String>)
     fun isIgnored(app: MarketAppInfo): Boolean
     suspend fun ignoreOnce(app: MarketAppInfo)
     suspend fun ignorePermanently(app: MarketAppInfo)

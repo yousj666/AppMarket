@@ -57,6 +57,9 @@ import top.app.market.resources.nav_today
 import top.app.market.resources.nav_updates
 import top.app.market.ui.component.FloatingBottomBar
 import top.app.market.ui.component.FloatingBottomBarItem
+import top.app.market.ui.component.liquidglass.rememberYousjGlassBackdrop
+import top.app.market.ui.theme.LocalEnableBlur
+import top.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import top.app.market.domain.model.market.AppCategory
 import top.app.market.ui.screen.CategoryTab
 import top.app.market.ui.screen.SearchTab
@@ -86,8 +89,6 @@ import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Create
 import top.yukonga.miuix.kmp.icon.extended.Play
@@ -330,16 +331,11 @@ fun MainPage(
         }
     } else {
         PlayTheme {
-        // 液态玻璃底栏是默认外观：悬浮底栏 + 模糊常开，不再经过默认全关的三档主题开关
-        // （enableFloatingBottomBar / enableFloatingBottomBarBlur / enableBlur 默认
-        // 都是 false——新机上用户看到的是一条不透明旧底栏，根本没有玻璃，这是真机上
-        // “根本没有液态玻璃”的头号根因）。设置里的两档开关因此暂不影响主底栏；
-        // 想恢复开关语义时，把 ThemePreferenceKeys 里三档的默认值改成 true 再接回开关。
-        val surfaceColor = MiuixTheme.colorScheme.surface
-        val glassBackdrop = rememberLayerBackdrop {
-            drawRect(surfaceColor)
-            drawContent()
-        }
+        // 液态玻璃底栏是默认外观：悬浮底栏 + 模糊默认开（三档开关默认值已是 true，
+        // 见 ThemePreferenceKeys）。开关接回来了：enableBlur 或
+        // enableFloatingBottomBarBlur 任一关掉，主底栏就走不透明回退，不留透明条。
+        val isBarBlurEnabled = LocalEnableBlur.current && LocalEnableFloatingBottomBarBlur.current
+        val glassBackdrop = rememberYousjGlassBackdrop(enabled = isBarBlurEnabled)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {
@@ -354,7 +350,7 @@ fun MainPage(
                             onSelected = { index -> onTabClick(index, tabs[index]) },
                             backdrop = glassBackdrop,
                             tabsCount = tabs.size,
-                            isBlurEnabled = true,
+                            isBlurEnabled = isBarBlurEnabled,
                         ) {
                             tabs.forEachIndexed { index, tab ->
                                 val label = stringResource(tab.labelRes)
@@ -410,7 +406,7 @@ fun MainPage(
                 pagerContent(
                     Modifier
                         .fillMaxSize()
-                        .layerBackdrop(glassBackdrop),
+                        .then(glassBackdrop.captureModifier()),
                     padding.calculateBottomPadding(),
                 )
             }

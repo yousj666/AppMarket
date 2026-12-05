@@ -1,5 +1,9 @@
 ﻿package top.app.market.platform
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.ContentValues
@@ -15,6 +19,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
+import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -45,6 +50,60 @@ class AndroidUiPlatform(
             .putExtra(Intent.EXTRA_TEXT, text)
         val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return if (runCatching { context.startActivity(chooser) }.isSuccess) ShareResult.Shared else ShareResult.Failed
+    }
+
+    override fun copyText(text: String): Boolean {
+        if (text.isBlank()) return false
+        return runCatching {
+            val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
+            clipboard.setPrimaryClip(ClipData.newPlainText(null, text))
+            true
+        }.getOrDefault(false)
+    }
+
+    override fun notifyUpdatesAvailable(title: String, text: String) {
+        if (title.isBlank() || text.isBlank()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        runCatching {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    UPDATE_REMINDER_CHANNEL_ID,
+                    UPDATE_REMINDER_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
+            )
+            val launchIntent = context.packageManager
+                .getLaunchIntentForPackage(context.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pendingIntent = launchIntent?.let {
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
+            val notification = NotificationCompat.Builder(context, UPDATE_REMINDER_CHANNEL_ID)
+                .setSmallIcon(context.applicationInfo.icon)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setContentIntent(pendingIntent)
+                .setAutoCancel(true)
+                .build()
+            manager.notify(UPDATE_REMINDER_NOTIFICATION_ID, notification)
+        }
+    }
+
+    private companion object {
+        const val UPDATE_REMINDER_CHANNEL_ID = "update_reminder"
+        const val UPDATE_REMINDER_CHANNEL_NAME = "Update reminders"
+        const val UPDATE_REMINDER_NOTIFICATION_ID = 4201
     }
 
     override fun showToast(message: String) {

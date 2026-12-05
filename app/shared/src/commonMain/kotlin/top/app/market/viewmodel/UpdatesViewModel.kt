@@ -17,6 +17,8 @@ import top.app.market.domain.repository.PackageRepository
 import top.app.market.domain.repository.UpdatePreferencesRepository
 import top.app.market.platform.UiPlatform
 import top.app.market.resources.Res
+import top.app.market.resources.update_notification_text
+import top.app.market.resources.update_notification_title
 import top.app.market.resources.update_system_app_standard_hint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +81,10 @@ class UpdatesViewModel(
     val showPromotions: StateFlow<Boolean> = prefs.showPromotions
     val detectClipboardLinks: StateFlow<Boolean> = prefs.detectClipboardLinks
 
+    // 更新提醒总开关与测试版接收开关；设置页读写。
+    val updateReminderEnabled: StateFlow<Boolean> = prefs.updateReminderEnabled
+    val receiveBetaUpdates: StateFlow<Boolean> = prefs.receiveBetaUpdates
+
     // 全局应用名精简开关；App 根部经 CompositionLocal 下发，这里仅供设置页读写。
     val stripAppNameSubtitle: StateFlow<Boolean> = prefs.stripAppNameSubtitle
 
@@ -140,6 +146,8 @@ class UpdatesViewModel(
     }
 
     fun setShowSystemUpdates(value: Boolean) = persist { prefs.setShowSystemUpdates(value) }
+    fun setUpdateReminderEnabled(value: Boolean) = persist { prefs.setUpdateReminderEnabled(value) }
+    fun setReceiveBetaUpdates(value: Boolean) = persist { prefs.setReceiveBetaUpdates(value) }
     fun setRemoveSearchAds(value: Boolean) = persist { prefs.setRemoveSearchAds(value) }
     fun setFilterQuickGames(value: Boolean) = persist { prefs.setFilterQuickGames(value) }
     fun setFilterReservationApps(value: Boolean) = persist { prefs.setFilterReservationApps(value) }
@@ -196,6 +204,8 @@ class UpdatesViewModel(
                         all = finalUpdates,
                     )
                 }
+                // 更新提醒：同一版本只提醒一次；通知文案按当前语言拼好再发。
+                maybeNotifyUpdates(finalUpdates)
                 // The persisted cache predates source-aware rows and is Xiaomi-only.
                 if (selectedSource == AppSource.XIAOMI) prefs.saveCachedUpdates(finalUpdates)
             } catch (_: InstalledPackagesUnavailableException) {
@@ -211,6 +221,20 @@ class UpdatesViewModel(
     fun download(app: MarketAppInfo) {
         hintStandardSystemUpdate(listOf(app))
         startDownload(app)
+    }
+
+    /** 本轮新发现的更新（未提醒过的版本）发一条系统通知并记下版本；开关关着不发。 */
+    private fun maybeNotifyUpdates(updates: List<MarketAppInfo>) {
+        if (!prefs.updateReminderEnabled.value || updates.isEmpty()) return
+        viewModelScope.launch {
+            val fresh = updates.filter { updateKey(it) !in prefs.notifiedUpdateKeys.value }
+            if (fresh.isEmpty()) return@launch
+            prefs.markUpdatesNotified(fresh.map(::updateKey).toSet())
+            uiPlatform.notifyUpdatesAvailable(
+                getString(Res.string.update_notification_title),
+                getString(Res.string.update_notification_text, fresh.size),
+            )
+        }
     }
 
     fun downloadAll(apps: List<MarketAppInfo>) {
@@ -281,6 +305,9 @@ class UpdatesViewModel(
         )
     }
 }
+
+/** “同一版本只提醒一次”的去重键：包名 + 版本号。 */
+internal fun updateKey(app: MarketAppInfo): String = "${app.packageName}:${app.versionCode}"
 
 internal fun mergeUpdateSources(
     primary: List<MarketAppInfo>,

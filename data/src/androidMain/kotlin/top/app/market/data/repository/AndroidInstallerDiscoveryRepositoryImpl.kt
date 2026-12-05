@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import rikka.shizuku.Shizuku
 import top.app.market.domain.model.installer.InstallerCandidate
 import top.app.market.domain.repository.InstallerDiscoveryRepository
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,11 @@ internal class AndroidInstallerDiscoveryRepositoryImpl(
             }
             .distinctBy(InstallerCandidate::packageName)
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+    }
+
+    override suspend fun isShizukuAvailable(): Boolean = withContext(Dispatchers.IO) {
+        // 服务连通即为可用；应用内授权在安装时由 Shizuku 后端按需申请。
+        runCatching { Shizuku.pingBinder() }.getOrDefault(false)
     }
 
     private fun PackageManager.queryAll(intent: Intent) =

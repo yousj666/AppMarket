@@ -6,6 +6,10 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import top.app.market.domain.model.install.InstallFailureCode
 import top.app.market.data.install.backend.InstallerBackendSelector
 import top.app.market.data.install.backend.PackageInstallerAccess
 import top.app.market.data.install.network.ArtifactSourceReader
@@ -80,7 +84,21 @@ internal class AndroidInstallRepositoryImpl(
             }
             // 第二阶段：本地数据写入安装会话；仅本地源（保存的安装包）在此阶段报进度
             val resolvedCallerPackage = resolveCallerPackageName(request)
-            access = backends.get(mode).open(resolvedCallerPackage)
+            access = try {
+                backends.get(mode).open(resolvedCallerPackage)
+            } catch (error: Throwable) {
+                // Shizuku 开了之后失效（服务挂了/授权被收回）：本次回退普通安装并提示，
+                // 模式本身不动——下次安装会再试 Shizuku，恢复后静默安装自动回来。
+                val failure = error.toInstallFailure()
+                if (mode == InstallerMode.SHIZUKU && failure.code == InstallFailureCode.SHIZUKU_UNAVAILABLE) {
+                    showToastOnMain("Shizuku 不可用，已回退为普通安装")
+                    debugLog("Installer") { "Shizuku backend unavailable, falling back to standard install" }
+                    mode = InstallerMode.STANDARD
+                    backends.get(mode).open(resolvedCallerPackage)
+                } else {
+                    throw error
+                }
+            }
             pendingPackage = request.takeIf {
                 it.saveToDownloads && it.sourceSavedPackageId == null
             }?.let { packageStore.createPending(it) }
@@ -167,6 +185,16 @@ internal class AndroidInstallRepositoryImpl(
     private fun progressMarker(completed: Long, total: Long): Long =
         if (total > 0L) (completed.coerceAtMost(total) * 100L) / total
         else completed / PROGRESS_STEP_BYTES
+
+    private fun showToastOnMain(message: String) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+        } else {
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     private suspend fun resolveCallerPackageName(request: InstallRequest): String {
         val attributionMode = preferences.attributionMode()

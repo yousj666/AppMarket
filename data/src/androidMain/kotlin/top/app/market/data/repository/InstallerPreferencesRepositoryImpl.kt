@@ -100,6 +100,20 @@ internal class InstallerPreferencesRepositoryImpl(
     override suspend fun attributionCustomPackage(): String =
         preferences.read(InstallerPreferenceKeys.AttributionCustomPackage).orEmpty()
 
+    override suspend fun shizukuSilentInstallEnabled(): Boolean =
+        preferences.read(InstallerPreferenceKeys.ShizukuSilentInstall)
+
+    override suspend fun setShizukuSilentInstallEnabled(enabled: Boolean) {
+        preferences.put(InstallerPreferenceKeys.ShizukuSilentInstall, enabled)
+    }
+
+    override suspend fun shizukuPreviousMode(): InstallerMode =
+        InstallerMode.fromKey(preferences.read(InstallerPreferenceKeys.ShizukuPreviousMode))
+
+    override suspend fun setShizukuPreviousMode(mode: InstallerMode) {
+        preferences.put(InstallerPreferenceKeys.ShizukuPreviousMode, mode.key)
+    }
+
     override suspend fun setAttributionCustomPackage(packageName: String) {
         preferences.put(InstallerPreferenceKeys.AttributionCustomPackage, packageName)
     }

@@ -1,11 +1,17 @@
 package top.app.market.ui.component
 
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * 液态玻璃可见性的数值回归：只防数值被人改回“看不见”的旧值（4dp 模糊 + 0.4 白底），
  * 不证明像素——桌面测试没有 Compose 渲染管线，像素证明只能真机肉眼确认。
+ *
+ * 另加一条源码扫描：底栏玻璃路径（自研 liquidglass 包 + 接线文件）里不准再出现
+ * AppMarket 原来那套 miuix blur 的 import。miuix 主题/组件库本身可以继续用，
+ * 只是 blur 那套 API 不准用。BgEffect 背景动效不在此列（它不是底栏玻璃）。
  */
 class FloatingBottomBarGlassTest {
 
@@ -25,5 +31,62 @@ class FloatingBottomBarGlassTest {
     fun glassFallbackIsTranslucentButNeverNearTransparent() {
         assertTrue(LiquidGlassFallbackAlphaLight in 0.5f..0.75f)
         assertTrue(LiquidGlassFallbackAlphaDark in 0.5f..0.8f)
+    }
+
+    @Test
+    fun glassPathHasNoMiuixBlurImport() {
+        val root = findRepoRoot()
+        val files = mutableListOf<File>()
+        files += listOf(
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/FloatingBottomBar.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/MarketScaffold.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/navigation/MainScreen.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/screen/AboutScreen.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/animation/InteractiveHighlight.kt",
+        ).map { File(root, it) }
+        for (dir in listOf(
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/liquidglass",
+            "app/shared/src/androidMain/kotlin/top/app/market/ui/component/liquidglass",
+            "app/shared/src/desktopMain/kotlin/top/app/market/ui/component/liquidglass",
+        )) {
+            val packageDir = File(root, dir)
+            assertTrue(packageDir.isDirectory, "自研玻璃包目录不存在：$dir")
+            files += packageDir.listFiles { file -> file.extension == "kt" }.orEmpty()
+        }
+        val offenders = files
+            .filter { it.exists() }
+            .filter { it.readText().contains("top.yukonga.miuix.kmp.blur") }
+            .map { it.relativeTo(root).path }
+        assertTrue(
+            offenders.isEmpty(),
+            "底栏玻璃路径仍引用 miuix blur（应全部换成自研 liquidglass）：$offenders",
+        )
+    }
+
+    @Test
+    fun oldGlassFilesAreGone() {
+        val root = findRepoRoot()
+        val gone = listOf(
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/blur/BlurExt.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/blur/ColorBlendToken.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/liquid/CombinedBackdrop.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/liquid/Lens.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/liquid/Vibrancy.kt",
+            "app/shared/src/commonMain/kotlin/top/app/market/ui/component/liquid/LiquidGlassMode.kt",
+        )
+        for (path in gone) {
+            assertTrue(!File(root, path).exists(), "旧玻璃文件应已删除：$path")
+        }
+    }
+
+    /** 从测试工作目录向上找到含 settings.gradle.kts 的仓库根目录；找不到就失败，不静默放过。 */
+    private fun findRepoRoot(): File {
+        var dir = File(System.getProperty("user.dir")).canonicalFile
+        while (true) {
+            if (File(dir, "settings.gradle.kts").exists()) return dir
+            dir = dir.parentFile ?: fail(
+                "找不到仓库根目录（settings.gradle.kts），当前工作目录=${System.getProperty("user.dir")}",
+            )
+        }
     }
 }

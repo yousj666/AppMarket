@@ -2,7 +2,6 @@ package top.app.market.ui.screen
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,8 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
@@ -67,10 +66,12 @@ import top.app.market.resources.ic_launcher
 import top.app.market.viewmodel.AppUpdateEvent
 import top.app.market.viewmodel.AppUpdateViewModel
 import top.app.market.ui.component.SectionTitle
-import top.app.market.ui.component.blur.BlurredBar
-import top.app.market.ui.component.blur.ColorBlendToken
-import top.app.market.ui.component.blur.rememberBlurBackdrop
-import top.app.market.ui.component.blur.rememberBlurEnabled
+import top.app.market.ui.component.liquidglass.YousjBlurredBar
+import top.app.market.ui.component.liquidglass.isLiquidGlassShaderSupported
+import top.app.market.ui.component.liquidglass.rememberYousjBlurEnabled
+import top.app.market.ui.component.liquidglass.rememberYousjGlassBackdrop
+import top.app.market.ui.component.liquidglass.rememberYousjLiquidGlassMode
+import top.app.market.ui.component.liquidglass.yousjSampledGlass
 import top.app.market.ui.component.effect.BgEffectBackground
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -83,13 +84,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.BlendColorEntry
-import top.yukonga.miuix.kmp.blur.BlurBlendMode
-import top.yukonga.miuix.kmp.blur.BlurColors
-import top.yukonga.miuix.kmp.blur.BlurDefaults
-import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -123,12 +117,12 @@ fun AboutScreen(
     }
     val collapsed by remember { derivedStateOf { scrollProgress.value == 1f } }
 
-    val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null && collapsed
+    val backdrop = rememberYousjGlassBackdrop()
+    val blurActive = rememberYousjBlurEnabled() && collapsed
 
     Scaffold(
         topBar = {
-            BlurredBar(backdrop = backdrop, blurActive = blurActive) {
+            YousjBlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 SmallTopAppBar(
                     title = stringResource(Res.string.about_title),
                     scrollBehavior = scrollBehavior,
@@ -156,7 +150,7 @@ fun AboutScreen(
             .add(WindowInsets.displayCutout)
             .only(WindowInsetsSides.Horizontal),
     ) { innerPadding ->
-        Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
+        Box(modifier = backdrop.captureModifier()) {
             AboutContent(
                 innerPadding = innerPadding,
                 scrollBehavior = scrollBehavior,
@@ -199,30 +193,10 @@ private fun AboutContent(
         derivedStateOf { lazyListState.layoutInfo.viewportSize.height }
     }
 
-    val backdrop = rememberBlurBackdrop()
-
-    val isDark = isSystemInDarkTheme()
-    val blurEnabled by rememberBlurEnabled()
-    val effectBackground = remember { isRuntimeShaderSupported() }
-
-    val cardBlendColors = remember(isDark) {
-        if (isDark) ColorBlendToken.Overlay_Extra_Thin_Dark else ColorBlendToken.Pured_Regular_Light
-    }
-    val logoBlend = remember(isDark) {
-        if (isDark) {
-            listOf(
-                BlendColorEntry(Color(0xe6a1a1a1.toInt()), BlurBlendMode.ColorDodge),
-                BlendColorEntry(Color(0x4de6e6e6), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xff1af500.toInt()), BlurBlendMode.Lab),
-            )
-        } else {
-            listOf(
-                BlendColorEntry(Color(0xcc4a4a4a.toInt()), BlurBlendMode.ColorBurn),
-                BlendColorEntry(Color(0xff4f4f4f.toInt()), BlurBlendMode.LinearLight),
-                BlendColorEntry(Color(0xff1af200.toInt()), BlurBlendMode.Lab),
-            )
-        }
-    }
+    val backdrop = rememberYousjGlassBackdrop()
+    val blurEnabled = rememberYousjBlurEnabled()
+    val cardGlassMode = rememberYousjLiquidGlassMode(blurEnabled)
+    val effectBackground = remember { isLiquidGlassShaderSupported() }
 
     var logoHeightDp by remember { mutableStateOf(300.dp) }
 
@@ -244,7 +218,7 @@ private fun AboutContent(
     BgEffectBackground(
         dynamicBackground = effectBackground,
         modifier = Modifier.fillMaxSize(),
-        bgModifier = backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
+        bgModifier = backdrop.captureModifier(),
         effectBackground = effectBackground,
         alpha = { 1f - scrollProgress.value },
     ) {
@@ -289,20 +263,7 @@ private fun AboutContent(
                         alpha = 1 - projectNameProgress()
                         scaleX = 1 - projectNameProgress() * 0.05f
                         scaleY = 1 - projectNameProgress() * 0.05f
-                    }
-                    .then(
-                        if (backdrop != null) {
-                            Modifier.textureBlur(
-                                backdrop = backdrop,
-                                shape = RoundedCornerShape(16.dp),
-                                blurRadius = 150f,
-                                noiseCoefficient = BlurDefaults.NoiseCoefficient,
-                                colors = BlurColors(blendColors = logoBlend),
-                                contentBlendMode = BlendMode.DstIn,
-                                enabled = true,
-                            )
-                        } else Modifier
-                    ),
+                    },
                 text = stringResource(Res.string.app_display_name),
                 color = colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
@@ -351,20 +312,16 @@ private fun AboutContent(
                     val cardModifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
-                        .then(
-                            if (backdrop != null) {
-                                Modifier.textureBlur(
-                                    backdrop = backdrop,
-                                    shape = RoundedCornerShape(16.dp),
-                                    blurRadius = 60f,
-                                    noiseCoefficient = BlurDefaults.NoiseCoefficient,
-                                    colors = BlurColors(blendColors = cardBlendColors),
-                                    enabled = true,
-                                )
-                            } else Modifier
+                        .yousjSampledGlass(
+                            backdrop = backdrop,
+                            shape = RoundedCornerShape(16.dp),
+                            blurRadius = 24.dp,
+                            tint = SolidColor(colorScheme.surface.copy(alpha = 0.45f)),
+                            fallback = colorScheme.surfaceContainer,
+                            mode = cardGlassMode,
                         )
                     val cardColors = CardDefaults.defaultColors(
-                        if (backdrop != null && blurEnabled) Color.Transparent else colorScheme.surfaceContainer,
+                        if (blurEnabled) Color.Transparent else colorScheme.surfaceContainer,
                         Color.Transparent,
                     )
                     SectionTitle(text = stringResource(Res.string.about_project), topPadding = 0.dp)

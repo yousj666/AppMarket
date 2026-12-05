@@ -1,6 +1,11 @@
 package top.app.market.di
 
-import top.app.market.data.download.RecordingDownloadRepositoryImpl
+import top.app.market.data.beta.BetaUpdateCheckerImpl
+import top.app.market.data.store.UserAccountRepositoryImpl
+import top.app.market.data.store.WishlistRepositoryImpl
+import top.app.market.domain.repository.BetaUpdateChecker
+import top.app.market.domain.repository.UserAccountRepository
+import top.app.market.domain.repository.WishlistRepository
 import top.app.market.data.platform.debugLog
 import top.app.market.data.remote.honor.HonorApi
 import top.app.market.data.remote.honor.HonorProtocol
@@ -99,6 +104,9 @@ private val commonDataModule = module {
 
     singleOf(::UpdatePreferencesRepositoryImpl) { bind<UpdatePreferencesRepository>() }
     singleOf(::ThemePreferencesRepositoryImpl) { bind<ThemePreferencesRepository>() }
+    singleOf(::WishlistRepositoryImpl) { bind<WishlistRepository>() }
+    singleOf(::UserAccountRepositoryImpl) { bind<UserAccountRepository>() }
+    singleOf(::BetaUpdateCheckerImpl) { bind<BetaUpdateChecker>() }
     singleOf(::SearchHistoryRepositoryImpl) { bind<SearchHistoryRepository>() }
     singleOf(::UpdateHistoryRepositoryImpl) { bind<UpdateHistoryRepository>() }
 

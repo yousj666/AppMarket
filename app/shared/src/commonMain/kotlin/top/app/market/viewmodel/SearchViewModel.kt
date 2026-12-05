@@ -17,9 +17,13 @@ import top.app.market.domain.repository.UpdatePreferencesRepository
 import top.app.market.platform.UiPlatform
 import top.app.market.ui.model.AppActionKind
 import top.app.market.ui.model.SearchResultItem
+import top.app.market.ui.model.SearchRow
+import top.app.market.ui.model.apps
 import top.app.market.ui.model.resolveActionKind
+import top.app.market.ui.model.toSearchRows
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +41,7 @@ data class SearchUiState(
     val loading: Boolean = false,
     val errorMessage: String = "",
     val showNoResults: Boolean = false,
-    val results: List<SearchResultItem> = emptyList(),
+    val results: List<SearchRow> = emptyList(),
     val history: List<String> = emptyList(),
     val selectedHistory: String? = null,
     /** Keyword the current [results] belong to (may differ from the live input [keyword]). */
@@ -46,7 +50,7 @@ data class SearchUiState(
     val loadingMore: Boolean = false,
     /** Bumps on every completed search; used to invalidate an in-flight page load and reset scroll. */
     val searchEpoch: Int = 0,
-    val sources: Set<AppSource> = AppSource.Default,
+    val sources: Set<AppSource> = AppSource.DefaultSearchSources,
 ) {
     val hasMore: Boolean get() = paging.values.any { it.hasMore }
 }
@@ -84,18 +88,24 @@ class SearchViewModel(
             packages.changes.collect { change ->
                 _uiState.update { state ->
                     state.copy(
-                        results = state.results.map { item ->
-                            if (item.app.packageName != change.packageName) item
+                        results = state.results.map { row ->
+                            if (row !is SearchRow.App) row
                             else {
-                                val installedVersionCode = change.installedVersionCode ?: 0L
-                                val app = item.app.copy(
-                                    installedVersionCode = installedVersionCode,
-                                    installedVersionName = change.installedVersionName,
-                                )
-                                item.copy(
-                                    app = app,
-                                    actionKind = searchActionKind(app, installedVersionCode),
-                                )
+                                val item = row.item
+                                if (item.app.packageName != change.packageName) row
+                                else {
+                                    val installedVersionCode = change.installedVersionCode ?: 0L
+                                    val app = item.app.copy(
+                                        installedVersionCode = installedVersionCode,
+                                        installedVersionName = change.installedVersionName,
+                                    )
+                                    SearchRow.App(
+                                        item.copy(
+                                            app = app,
+                                            actionKind = searchActionKind(app, installedVersionCode),
+                                        )
+                                    )
+                                }
                             }
                         }
                     )
@@ -166,8 +176,16 @@ class SearchViewModel(
         executeSearch(keyword, recordHistory = false, keepResults = false)
     }
 
+    /**
+     * 流式搜索：各来源并行查，回来一个上一个，不等最慢的源。
+     * 以前是等全部来源到齐才一次刷新——Play 带 1200ms 节流 + 会话换取 + 失败退避，
+     * 一个慢源就把整屏结果拖住，看起来就是“搜索好慢”；而且默认只查 3 个源，
+     * 像 Muse 这种境外应用常常只剩 APKPure 一家回结果，看起来就是“只出来那一个”。
+     * 现在：精选目录条目（Muse）即刻占位，命中缓存/快的源先出结果，慢源后到补上。
+     */
     private fun executeSearch(keyword: String, recordHistory: Boolean, keepResults: Boolean) {
         searchJob?.cancel()
+        val epoch = _uiState.value.searchEpoch + 1
         _uiState.update {
             it.copy(
                 loading = true,
@@ -175,8 +193,9 @@ class SearchViewModel(
                 errorMessage = "",
                 showNoResults = false,
                 results = if (keepResults) it.results else emptyList(),
-                activeKeyword = if (keepResults) it.activeKeyword else "",
+                activeKeyword = keyword,
                 paging = if (keepResults) it.paging else emptyMap(),
+                searchEpoch = epoch,
             )
         }
         if (recordHistory) {
@@ -188,25 +207,64 @@ class SearchViewModel(
         }
         searchJob = viewModelScope.launch {
             val sources = _uiState.value.sources
-            val fetched = fetchPages(keyword, sources.associateWith { 0 })
-            // 单源故障不该挡住另一源的结果
-            if (fetched.values.none { it.isSuccess }) {
-                val failure = firstError(fetched)
-                _uiState.update { it.copy(loading = false, errorMessage = failure?.message ?: "Search failed") }
-                return@launch
+            // 精选目录条目先行占位：不等网络先出结果，实时结果到了再由 mergeApps 替换值、位置不动。
+            if (!keepResults) {
+                val curated = curatedAppsFor(keyword)
+                if (curated.isNotEmpty()) {
+                    val items = toItems(curated, emptyList())
+                    if (items.isNotEmpty() && _uiState.value.searchEpoch == epoch) {
+                        _uiState.update { it.copy(results = items.toSearchRows()) }
+                    }
+                }
             }
-            // 精选目录条目先行占位：同包名的实时结果版本更高时由 mergeApps 替换值、位置不动。
-            val items = toItems(mergeApps(curatedAppsFor(keyword), orderedApps(fetched)), emptyList())
-            _uiState.update {
-                it.copy(
-                    loading = false,
-                    results = items,
-                    activeKeyword = keyword,
-                    paging = pagingOf(fetched, pages = sources.associateWith { 0 }),
-                    showNoResults = items.isEmpty(),
-                    searchEpoch = it.searchEpoch + 1,
-                )
+            // 各源并行查、经 Channel 逐个回包；单源故障不挡其他源的结果。
+            val channel = Channel<Pair<AppSource, Result<SearchPage>>>(capacity = sources.size)
+            sources.forEach { source ->
+                launch {
+                    channel.send(source to runCatchingCancellable { searchSource(source, keyword, 0) })
+                }
             }
+            var remaining = sources.size
+            var anySuccess = false
+            var firstFailure: Throwable? = null
+            val fetchedPaging = mutableMapOf<AppSource, SourcePaging>()
+            repeat(sources.size) {
+                val (source, result) = channel.receive()
+                // 新搜索已接管：丢弃旧回包。
+                if (_uiState.value.searchEpoch != epoch) return@launch
+                result
+                    .onSuccess { page ->
+                        anySuccess = true
+                        fetchedPaging[source] = SourcePaging(0, page.hasMore)
+                        val before = _uiState.value
+                        val mergedApps = mergeApps(before.results.apps(), page.items)
+                        val resolved = toItems(mergedApps, before.results.filterIsInstance<SearchRow.App>().map { it.item })
+                        _uiState.update { state ->
+                            if (state.searchEpoch != epoch) state
+                            else state.copy(
+                                results = resolved.toSearchRows(),
+                                paging = state.paging + fetchedPaging,
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        if (firstFailure == null) firstFailure = error
+                        fetchedPaging[source] = SourcePaging(0, false)
+                    }
+                remaining--
+                if (remaining == 0) {
+                    _uiState.update { state ->
+                        if (state.searchEpoch != epoch) state
+                        else state.copy(
+                            loading = false,
+                            paging = state.paging + fetchedPaging,
+                            showNoResults = state.results.apps().isEmpty(),
+                            errorMessage = if (!anySuccess) firstFailure?.message ?: "Search failed" else "",
+                        )
+                    }
+                }
+            }
+            channel.close()
         }
     }
 
@@ -239,13 +297,13 @@ class SearchViewModel(
                 // Dedup + commit under the staleness guard: a superseded search flips it, so its page is dropped.
                 val before = _uiState.value
                 if (before.activeKeyword != baseKeyword || before.searchEpoch != baseEpoch) break
-                val mergedApps = mergeApps(before.results.map { it.app }, incoming)
-                addedAny = mergedApps.size > before.results.size
-                val resolved = toItems(mergedApps, before.results)
+                val mergedApps = mergeApps(before.results.apps(), incoming)
+                addedAny = mergedApps.size > before.results.apps().size
+                val resolved = toItems(mergedApps, before.results.filterIsInstance<SearchRow.App>().map { it.item })
                 val committedPaging = paging
                 _uiState.update { state ->
                     if (state.activeKeyword != baseKeyword || state.searchEpoch != baseEpoch) state
-                    else state.copy(results = resolved, paging = committedPaging)
+                    else state.copy(results = resolved.toSearchRows(), paging = committedPaging)
                 }
             }
             // Stop the spinner; keep hasMore on a transient failure (retry), else end pagination when no new items.
@@ -285,9 +343,6 @@ class SearchViewModel(
         val page = result.getOrNull() ?: return@mapNotNull null
         source to SourcePaging(pages[source] ?: 0, page.hasMore)
     }.toMap()
-
-    private fun firstError(fetched: Map<AppSource, Result<SearchPage>>): Throwable? =
-        fetched.values.firstNotNullOfOrNull { it.exceptionOrNull() }
 
     /** 同包名保留高版本；位置由先入者定，避免翻页补进来的条目把列表重排。广告条目（isAd）在此统一过滤，任何来源的推广都进不了搜索结果。 */
     private fun mergeApps(existing: List<MarketAppInfo>, incoming: List<MarketAppInfo>): List<MarketAppInfo> {

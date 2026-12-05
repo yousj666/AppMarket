@@ -38,4 +38,15 @@ interface InstallerPreferencesRepository {
     suspend fun setAttributionMode(mode: InstallerAttributionMode)
     suspend fun attributionCustomPackage(): String
     suspend fun setAttributionCustomPackage(packageName: String)
+
+    /**
+     * “Shizuku 静默安装”开关（默认关）。开 = 安装走 Shizuku（无感），
+     * 关 = 走普通安装（弹系统确认框）。开关本身只改模式，不动其他设置。
+     */
+    suspend fun shizukuSilentInstallEnabled(): Boolean
+    suspend fun setShizukuSilentInstallEnabled(enabled: Boolean)
+
+    /** 打开静默安装前用户原先的安装模式，关开关时恢复。 */
+    suspend fun shizukuPreviousMode(): InstallerMode
+    suspend fun setShizukuPreviousMode(mode: InstallerMode)
 }

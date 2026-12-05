@@ -138,7 +138,7 @@ internal class ArtifactSourceReader(
         digest: MessageDigest?,
         onBytes: suspend (Long) -> Unit,
     ): Long = try {
-        http.client.prepareGet(source.url) {
+        http.clientFor(source.url).prepareGet(source.url) {
             source.headers.forEach { (name, value) ->
                 if (!name.equals(HttpHeaders.Host, ignoreCase = true) &&
                     !name.equals(HttpHeaders.ContentLength, ignoreCase = true) &&

@@ -75,10 +75,14 @@ import top.app.market.resources.clear_history
 import top.app.market.resources.no_results
 import top.app.market.resources.open
 import top.app.market.resources.reserve
+import top.app.market.resources.retry
 import top.app.market.resources.search_hint
 import top.app.market.resources.search_history
+import top.app.market.resources.search_sources_failed_all
+import top.app.market.resources.search_sources_failed_partial
 import top.app.market.resources.update
 import top.app.market.ui.component.AppRow
+import top.app.market.ui.component.AppTextButton
 import top.app.market.ui.component.LoadingBox
 import top.app.market.ui.component.PageVerticalPadding
 import top.app.market.ui.model.AppActionKind
@@ -351,7 +355,31 @@ private fun SearchResultsList(
         // Compact spinner only for a re-search (results present) — a fresh search uses the centered
         // full-screen one; the gate also prevents a stray spinner mid-Crossfade (loading true, no results).
         if (state.loading && state.results.isNotEmpty()) item(key = "loading") { LoadingBox() }
-        if (state.errorMessage.isNotEmpty()) {
+        // 失败来源点名 + 重试：单源挂了不拖垮其他源，但要让用户知道谁没回来、能点重试。
+        // 有结果时是“部分不可用”提示条，无结果时是整屏失败说明；重试任何时候都能点，
+        // runSearch 会取消卡住的旧搜索再重搜。
+        if (state.failedSources.isNotEmpty()) {
+            item(key = "source-errors") {
+                val names = state.failedSources.joinToString("、") { appSourceLabel(it) }
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        if (state.results.isEmpty()) {
+                            stringResource(Res.string.search_sources_failed_all, names)
+                        } else {
+                            stringResource(Res.string.search_sources_failed_partial, names)
+                        },
+                        color = MiuixTheme.colorScheme.onErrorContainer,
+                    )
+                    AppTextButton(
+                        text = stringResource(Res.string.retry),
+                        onClick = viewModel::runSearch,
+                    )
+                }
+            }
+        } else if (state.errorMessage.isNotEmpty()) {
             item(key = "error") {
                 Text(
                     state.errorMessage,
@@ -361,11 +389,19 @@ private fun SearchResultsList(
             }
         } else if (state.showNoResults) {
             item(key = "empty") {
-                Text(
-                    noResults,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        noResults,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    AppTextButton(
+                        text = stringResource(Res.string.retry),
+                        onClick = viewModel::runSearch,
+                    )
+                }
             }
         }
 

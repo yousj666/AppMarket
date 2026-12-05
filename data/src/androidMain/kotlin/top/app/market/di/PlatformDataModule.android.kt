@@ -27,7 +27,8 @@ import top.app.market.data.local.PreferencesDataSource
 import top.app.market.data.local.PreferencesDataSourceImpl
 import top.app.market.data.platform.AndroidThemePlatformPreferences
 import top.app.market.data.platform.ThemePlatformPreferences
-import top.app.market.data.platform.createAndroidHttpClient
+import top.app.market.data.platform.createDirectHttpClient
+import top.app.market.data.platform.createProxiedHttpClient
 import top.app.market.data.remote.fdroid.FDroidIndexSource
 import top.app.market.data.remote.fdroid.JvmFDroidIndexSource
 import top.app.market.data.remote.xiaomi.platform.AndroidDeviceDefaultsDataSource
@@ -51,10 +52,13 @@ import top.app.market.domain.repository.SavedPackageRepository
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 internal actual val platformDataModule: Module = module {
-    single { createAndroidHttpClient() }
+    // 默认 HttpClient = 直连（国内源）；国外源用 named("proxy") 的代理客户端。
+    single { createDirectHttpClient() }
+    single(named("proxy")) { createProxiedHttpClient() }
     single<FDroidIndexSource> { JvmFDroidIndexSource(get(), get<Context>().cacheDir) }
     singleOf(::PreferencesDataSourceImpl) { bind<PreferencesDataSource>() }
     singleOf(::AndroidThemePlatformPreferences) { bind<ThemePlatformPreferences>() }

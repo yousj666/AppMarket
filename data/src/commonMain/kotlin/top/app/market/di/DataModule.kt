@@ -91,6 +91,7 @@ import kotlinx.serialization.json.Json
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 private val commonDataModule = module {
@@ -148,15 +149,18 @@ private val commonDataModule = module {
     singleOf(::TencentApi)
     singleOf(::TencentRepositoryImpl) { bind<TencentRepository>() }
     single { GooglePlayConfig() }
-    singleOf(::GooglePlaySessionProvider)
-    singleOf(::GooglePlayApi)
+    // 国外源走系统代理：Play 会话与接口、APKPure 都用 named("proxy") 客户端；
+    // 其余国内源用默认直连客户端。
+    single { GooglePlaySessionProvider(get(named("proxy")), get()) }
+    single { GooglePlayApi(get(named("proxy")), get(), get()) }
     singleOf(::GooglePlayRepositoryImpl) { bind<GooglePlayRepository>() }
     singleOf(::CoolapkApi)
     singleOf(::CoolapkRepositoryImpl) { bind<CoolapkRepository>() }
-    singleOf(::ApkpureApi)
+    single { ApkpureApi(get(named("proxy"))) }
     singleOf(::ApkpureRepositoryImpl) { bind<ApkpureRepository>() }
     singleOf(::MarketSourceRepositoryImpl) { bind<MarketSourceRepository>() }
-    singleOf(::AppUpdateRepositoryImpl) { bind<AppUpdateRepository>() }
+    // 检查更新：yousj.cc（直连）主源 + GitHub API（代理）回退，两个客户端都要。
+    single<AppUpdateRepository> { AppUpdateRepositoryImpl(get(), get(named("proxy")), get()) }
 
     singleOf(::RecordingDownloadRepositoryImpl) { bind<DownloadRepository>() }
 }

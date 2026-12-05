@@ -20,7 +20,8 @@ import top.app.market.ui.model.SearchResultItem
 import top.app.market.ui.model.SearchRow
 import top.app.market.ui.model.apps
 import top.app.market.ui.model.resolveActionKind
-import top.app.market.ui.model.toSearchRows
+import top.app.market.ui.model.toSearchRowsByRelevance
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 每个来源独立翻页，各自的结尾位置可能不同。 */
 @Immutable
@@ -51,12 +53,17 @@ data class SearchUiState(
     /** Bumps on every completed search; used to invalidate an in-flight page load and reset scroll. */
     val searchEpoch: Int = 0,
     val sources: Set<AppSource> = AppSource.DefaultSearchSources,
+    /** 本次搜索失败的来源（超时/连不上/报错）：搜索页点名显示 + 给重试，不静默丢掉。 */
+    val failedSources: Set<AppSource> = emptySet(),
 ) {
     val hasMore: Boolean get() = paging.values.any { it.hasMore }
 }
 
 /** Cap pages fetched per load-more trigger so an all-duplicate tail can't spin indefinitely. */
 private const val MAX_PAGES_PER_LOAD = 5
+
+/** 单源搜索超时：超过即按该源失败记，其他源继续出结果；整屏加载最多被拖住约 10 秒。 */
+private const val SOURCE_TIMEOUT_MS = 10_000L
 
 class SearchViewModel(
     private val sources: MarketSourceRepository,
@@ -166,7 +173,9 @@ class SearchViewModel(
 
     fun runSearch() {
         val keyword = _uiState.value.keyword.trim()
-        if (keyword.isBlank() || _uiState.value.loading) return
+        if (keyword.isBlank()) return
+        // 上次搜索还卡着（某源没回包）时也允许重搜：executeSearch 会取消旧任务，
+        // 否则用户只能干等转圈、搜索按钮按了没反应。
         executeSearch(keyword, recordHistory = true, keepResults = keyword == _uiState.value.activeKeyword)
     }
 
@@ -191,6 +200,7 @@ class SearchViewModel(
                 loading = true,
                 loadingMore = false,
                 errorMessage = "",
+                failedSources = emptySet(),
                 showNoResults = false,
                 results = if (keepResults) it.results else emptyList(),
                 activeKeyword = keyword,
@@ -213,7 +223,7 @@ class SearchViewModel(
                 if (curated.isNotEmpty()) {
                     val items = toItems(curated, emptyList())
                     if (items.isNotEmpty() && _uiState.value.searchEpoch == epoch) {
-                        _uiState.update { it.copy(results = items.toSearchRows()) }
+                        _uiState.update { it.copy(results = items.toSearchRowsByRelevance(keyword)) }
                     }
                 }
             }
@@ -221,12 +231,23 @@ class SearchViewModel(
             val channel = Channel<Pair<AppSource, Result<SearchPage>>>(capacity = sources.size)
             sources.forEach { source ->
                 launch {
-                    channel.send(source to runCatchingCancellable { searchSource(source, keyword, 0) })
+                    // 单源 10 秒超时：超时按该源失败记，绝不能拖住整屏加载。
+                    // 注意不能用 withTimeout 直接包——它抛 CancellationException 会被
+                    // runCatchingCancellable 放行、跳过 channel.send，收包循环会永远等下去。
+                    val result = try {
+                        val page = withTimeoutOrNull(SOURCE_TIMEOUT_MS) { searchSource(source, keyword, 0) }
+                        if (page != null) Result.success(page)
+                        else Result.failure(IllegalStateException("搜索超时"))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        Result.failure(e)
+                    }
+                    channel.send(source to result)
                 }
             }
             var remaining = sources.size
-            var anySuccess = false
-            var firstFailure: Throwable? = null
+            val failures = mutableSetOf<AppSource>()
             val fetchedPaging = mutableMapOf<AppSource, SourcePaging>()
             repeat(sources.size) {
                 val (source, result) = channel.receive()
@@ -234,7 +255,6 @@ class SearchViewModel(
                 if (_uiState.value.searchEpoch != epoch) return@launch
                 result
                     .onSuccess { page ->
-                        anySuccess = true
                         fetchedPaging[source] = SourcePaging(0, page.hasMore)
                         val before = _uiState.value
                         val mergedApps = mergeApps(before.results.apps(), page.items)
@@ -242,13 +262,13 @@ class SearchViewModel(
                         _uiState.update { state ->
                             if (state.searchEpoch != epoch) state
                             else state.copy(
-                                results = resolved.toSearchRows(),
+                                results = resolved.toSearchRowsByRelevance(keyword),
                                 paging = state.paging + fetchedPaging,
                             )
                         }
                     }
                     .onFailure { error ->
-                        if (firstFailure == null) firstFailure = error
+                        failures += source
                         fetchedPaging[source] = SourcePaging(0, false)
                     }
                 remaining--
@@ -259,7 +279,10 @@ class SearchViewModel(
                             loading = false,
                             paging = state.paging + fetchedPaging,
                             showNoResults = state.results.apps().isEmpty(),
-                            errorMessage = if (!anySuccess) firstFailure?.message ?: "Search failed" else "",
+                            failedSources = failures,
+                            // 失败源由 failedSources 在搜索页点名显示，不再把原始异常
+                            // 文本（常是英文技术信息）直接贴给用户看。
+                            errorMessage = "",
                         )
                     }
                 }
@@ -303,7 +326,7 @@ class SearchViewModel(
                 val committedPaging = paging
                 _uiState.update { state ->
                     if (state.activeKeyword != baseKeyword || state.searchEpoch != baseEpoch) state
-                    else state.copy(results = resolved.toSearchRows(), paging = committedPaging)
+                    else state.copy(results = resolved.toSearchRowsByRelevance(baseKeyword), paging = committedPaging)
                 }
             }
             // Stop the spinner; keep hasMore on a transient failure (retry), else end pagination when no new items.

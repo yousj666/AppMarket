@@ -6,6 +6,7 @@ import top.app.market.data.local.PreferencesDataSourceImpl
 import top.app.market.data.platform.DesktopThemePlatformPreferences
 import top.app.market.data.platform.ThemePlatformPreferences
 import top.app.market.data.platform.createHttpClient
+import top.app.market.data.platform.createProxiedHttpClient
 import top.app.market.data.remote.fdroid.FDroidIndexSource
 import top.app.market.data.remote.fdroid.JvmFDroidIndexSource
 import top.app.market.data.remote.xiaomi.platform.DesktopDeviceDefaultsDataSource
@@ -29,11 +30,15 @@ import top.app.market.domain.repository.SavedPackageRepository
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import java.io.File
 
 internal actual val platformDataModule: Module = module {
     single { createHttpClient() }
+    // Desktop 上代理分流不生效，但 named("proxy") 绑定必须存在，否则共用 DataModule
+    // 里国外源的显式构造在解析时会找不到绑定。
+    single(named("proxy")) { createProxiedHttpClient() }
     single<FDroidIndexSource> {
         JvmFDroidIndexSource(get(), File(System.getProperty("user.home"), ".app-market/cache"))
     }

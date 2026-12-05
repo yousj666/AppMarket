@@ -180,7 +180,10 @@ private fun AboutContent(
         updateViewModel.events.collect { event ->
             when (event) {
                 is AppUpdateEvent.AlreadyLatest -> uiPlatform.showToast(alreadyLatestMsg)
-                is AppUpdateEvent.CheckFailed -> uiPlatform.showToast(checkFailedMsg)
+                // 检查失败按实际原因提示（yousj.cc / GitHub 各自的报错），不要只弹“检查网络”。
+                is AppUpdateEvent.CheckFailed -> uiPlatform.showToast(
+                    event.message?.takeIf { it.isNotBlank() } ?: checkFailedMsg,
+                )
             }
         }
     }

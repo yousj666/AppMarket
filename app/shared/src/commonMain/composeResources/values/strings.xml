@@ -210,6 +210,8 @@
     <string name="historical_versions_title">%1$s versions</string>
     <string name="no_historical_versions">No historical versions</string>
     <string name="retry">Retry</string>
+    <string name="search_sources_failed_all">These sources are temporarily unavailable: %1$s</string>
+    <string name="search_sources_failed_partial">Some sources are temporarily unavailable: %1$s — results may be incomplete</string>
     <string name="show_app_comments">Show user reviews</string>
     <string name="show_app_comments_summary">Shown on detail pages when the current search source provides reviews</string>
     <string name="show_same_developer">Show same developer</string>

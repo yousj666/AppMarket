@@ -211,6 +211,8 @@
     <string name="historical_versions_title">%1$s的历史版本</string>
     <string name="no_historical_versions">暂无历史版本</string>
     <string name="retry">重试</string>
+    <string name="search_sources_failed_all">以下来源暂时不可用：%1$s</string>
+    <string name="search_sources_failed_partial">部分来源暂时不可用：%1$s，结果可能不全</string>
     <string name="show_app_comments">显示用户评论</string>
     <string name="show_app_comments_summary">当前搜索来源提供评论时，在详情页显示</string>
     <string name="show_same_developer">显示同开发者应用</string>

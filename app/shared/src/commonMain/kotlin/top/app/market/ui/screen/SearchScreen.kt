@@ -360,7 +360,9 @@ private fun SearchResultsList(
         // runSearch 会取消卡住的旧搜索再重搜。
         if (state.failedSources.isNotEmpty()) {
             item(key = "source-errors") {
-                val names = state.failedSources.joinToString("、") { appSourceLabel(it) }
+                // appSourceLabel 是 @Composable，不能在 joinToString 的普通 lambda 里调：
+                // 先在组合作用域里逐个取好标签，再拼字符串。
+                val names = state.failedSources.map { appSourceLabel(it) }.joinToString("、")
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),

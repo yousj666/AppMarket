@@ -58,15 +58,17 @@ fun MuseScreen(bottomPadding: Dp = 0.dp) {
     val clipboardManager = LocalClipboardManager.current
     val uiPlatform = koinInject<UiPlatform>()
     // 只在导航栈里有上一级时才显示返回键：作为底栏标签页嵌入时不显示。
-    val navigator = remember { runCatching { LocalNavigator.current }.getOrNull() }
-    val canGoBack = (navigator?.backStackSize() ?: 0) > 1
+    // LocalNavigator.current 是 @Composable 调用，必须直接写在组合体里，不能包进 runCatching/remember；
+    // runCatching 只包 backStackSize() 这种普通方法调用。
+    val navigator = LocalNavigator.current
+    val canGoBack = runCatching { navigator.backStackSize() }.getOrDefault(0) > 1
 
     // 作为独立路由被 push 打开时不在 MainPage 的 PlayTheme 内，自己包一层（幂等）。
     PlayTheme {
         PlayTabScaffold(
             title = "Muse",
             onBack = if (canGoBack) {
-                { navigator?.pop() }
+                { navigator.pop() }
             } else {
                 null
             },

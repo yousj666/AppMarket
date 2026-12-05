@@ -4,9 +4,12 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import androidx.compose.ui.unit.dp
 import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_REFRACT_AGSL
 import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_REFRACT_BRIGHTNESS
 import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_REFRACT_SATURATION
+import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_REFRACT_STRENGTH
+import top.app.market.ui.component.liquidglass.YOUSJ_GLASS_RIM_WIDTH
 
 /**
  * 液态玻璃可见性的数值回归：只防数值被人改回“看不见”的旧值（4dp 模糊 + 0.4 白底），
@@ -53,10 +56,26 @@ class FloatingBottomBarGlassTest {
             assertTrue(refract.contains(uniform), "折射 AGSL 缺少：$uniform")
         }
         assertTrue(!refract.contains("Lens"), "折射 AGSL 不得引用已删的 Lens 实现")
-        assertTrue(YOUSJ_GLASS_REFRACT_SATURATION in 1.0f..1.3f)
+        // 包络必须是 circleMap（边缘最大、往内按圆弧衰减），不是正弦
+        // （正弦边缘处为 0、中部最大，会把背景弯成中间鼓包）。
+        assertTrue(
+            refract.contains("1.0 - sqrt(1.0 - (1.0 - t)"),
+            "折射包络应为 circleMap 曲线：1 - sqrt(1 - (1-t)^2)",
+        )
+        assertTrue(!refract.contains("sin(t"), "折射包络不得再用正弦")
+        assertTrue(YOUSJ_GLASS_REFRACT_SATURATION == 1.5f)
         assertTrue(YOUSJ_GLASS_REFRACT_BRIGHTNESS in 1.0f..1.1f)
         // 药丸圆角半径必须是栏高的一半，否则 SDF 弯不出贴合的透镜边缘。
         assertTrue(LiquidGlassPillCornerRadius.value == 32f)
+    }
+
+    @Test
+    fun glassRefractionStrengthMatchesOriginal() {
+        // AppMarket 原版底栏 lens(refractionHeight = 24dp, refractionAmount = 24dp)：
+        // 折射带 24dp、边缘最大位移 24dp；之前 rimWidth 20dp、强度 4dp 时肉眼
+        // 几乎看不出来，液态玻璃还是没有原版好。
+        assertTrue(YOUSJ_GLASS_RIM_WIDTH == 24.dp)
+        assertTrue(YOUSJ_GLASS_REFRACT_STRENGTH == 24.dp)
     }
 
     @Test

@@ -8,6 +8,7 @@
 
 ### 修复
 - **应用内“检查更新”不再报 Serializer for class 'jf6' is not found**：version.json、GitHub releases/latest、beta.json 三条清单的解析全部改成 org.json JSONObject 手动解析，不再用 kotlinx.serialization。根因是 release 包开 R8 混淆、proguard 里没有序列化 keep 规则，生成序列化器被剥离、类名混淆成 jf6，decodeFromString 直接抛错，v2.5.1 的用户因此发现不了新版。yousj.cc 失败后仍走 GitHub API 回退，只有两源都失败才报“检查更新失败”并写明各自原因。
+- **液态玻璃折射对齐 AppMarket 原版**：折射带 24dp、边缘最大位移 24dp（之前 20dp/4dp，肉眼几乎看不出来）；位移包络从正弦改成 circleMap 曲线（边缘最大、往内按圆弧衰减，像真水滴边缘；正弦边缘为 0、中部最大，弯成了中间鼓包）；折射层饱和度从 1.15 改成原版的 1.5。公式是数学曲线、自己重写，不抄回已删的 Lens.kt。
 
 ---
 

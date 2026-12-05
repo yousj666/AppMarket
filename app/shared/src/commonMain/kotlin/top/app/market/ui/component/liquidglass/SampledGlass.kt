@@ -69,6 +69,12 @@ private fun DrawScope.outlinePath(shape: Shape): Path {
     }
 }
 
+/** 折射带宽度默认值：与 AppMarket 原版 lens(refractionHeight = 24dp) 对齐。 */
+internal val YOUSJ_GLASS_RIM_WIDTH: Dp = 24.dp
+
+/** 折射强度默认值：与 AppMarket 原版 lens(refractionAmount = 24dp) 对齐。 */
+internal val YOUSJ_GLASS_REFRACT_STRENGTH: Dp = 24.dp
+
 /**
  * 在当前布局上画一层自研液态玻璃。
  *
@@ -82,8 +88,11 @@ private fun DrawScope.outlinePath(shape: Shape): Path {
  * @param fade 非空时玻璃沿纵向渐隐（顶栏折叠遮罩 / 底部过渡带用）。
  * @param cornerRadius 玻璃圆角半径（药丸底栏是高度的一半 32dp，矩形顶栏 0）：
  *   折射着色器按它算圆角矩形 SDF，不知道圆角就弯不出贴合边缘的透镜。
- * @param rimWidth 折射带宽度：只在边缘往内这么宽的带内弯曲背景。
- * @param refractStrength 折射强度：正弦包络中部的最大弯曲偏移。
+ * @param rimWidth 折射带宽度：只在边缘往内这么宽的带内弯曲背景；默认 24dp，
+ *   与 AppMarket 原版 lens(refractionHeight = 24dp) 对齐。
+ * @param refractStrength 折射强度：边缘处的最大弯曲偏移（circleMap 包络，边缘
+ *   最大、往内按圆弧衰减）；默认 24dp，与 AppMarket 原版 lens(refractionAmount
+ *   = 24dp) 对齐。4dp 时肉眼几乎看不出来。
  */
 @Composable
 fun Modifier.yousjSampledGlass(
@@ -95,8 +104,8 @@ fun Modifier.yousjSampledGlass(
     mode: YousjLiquidGlassMode,
     fade: GlassFade? = null,
     cornerRadius: Dp = 0.dp,
-    rimWidth: Dp = 20.dp,
-    refractStrength: Dp = 4.dp,
+    rimWidth: Dp = YOUSJ_GLASS_RIM_WIDTH,
+    refractStrength: Dp = YOUSJ_GLASS_REFRACT_STRENGTH,
 ): Modifier {
     val sampleLayer: GraphicsLayer = rememberGraphicsLayer()
     // 折射层：只在着色器可用时建（Android 13+；Desktop / 低版本无折射，只有模糊）。

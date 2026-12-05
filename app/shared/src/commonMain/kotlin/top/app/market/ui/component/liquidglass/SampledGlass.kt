@@ -2,9 +2,10 @@
 //
 // 一个栏（药丸底栏、顶栏、磨砂卡片）要显示玻璃，就在自己身上挂这个修饰符：
 // 它把 [YousjGlassBackdrop] 里录好的内容层按相对位移重画到自己名下，挂上模糊
-// RenderEffect（Shader 档是自研 AGSL，ComposeBlur 档是 Skia BlurEffect），
-// 再叠一层纵向渐变底色，最后画自己的内容（图标/文字）。
-// 内容滑动时 backdrop 每帧重录，栏下划过的内容肉眼可见是磨糊的。
+// RenderEffect（Native 档是系统框架 RenderEffect.createBlurEffect，Shader 档是
+// 自研 AGSL，ComposeBlur 档是 Skia BlurEffect），再叠一层纵向渐变底色，最后画
+// 自己的内容（图标/文字）。内容滑动时 backdrop 每帧重录，栏下划过的内容肉眼可见
+// 是磨糊的。
 
 package top.app.market.ui.component.liquidglass
 
@@ -71,7 +72,7 @@ private fun DrawScope.outlinePath(shape: Shape): Path {
  *
  * @param backdrop 内容捕获端（[rememberYousjGlassBackdrop] 建的实例）。
  * @param shape 玻璃外形（底栏是药丸，顶栏/卡片是圆角矩形或矩形）。
- * @param blurRadius 模糊半径（等效 dp，底栏 24dp，顶栏 20dp，渐进条 12dp）。
+ * @param blurRadius 模糊半径（等效 dp，底栏 24dp，顶栏 24dp，渐进条 12dp）。
  * @param tint 模糊层上叠的底色（底栏是 0.62→0.48 纵向渐变，顶栏是单色半透明）。
  * @param fallback 尚无捕获或 [YousjLiquidGlassMode.Opaque] 时的底色：
  *   必须是半透明以上的不透明/半透明色，绝不能是透明——底栏不能留透明条。
@@ -95,6 +96,10 @@ fun Modifier.yousjSampledGlass(
     val blurRadiusPx = with(LocalDensity.current) { blurRadius.toPx() }
     val renderEffect = remember(mode, shader, blurRadiusPx) {
         when (mode) {
+            // 系统原生：框架 RenderEffect 多遍高斯；万一本次构造失败，回退 Skia 模糊，
+            // 绝不在 Native 档里静默画成不透明。
+            YousjLiquidGlassMode.Native ->
+                createNativeBlurEffect(blurRadiusPx) ?: liquidGlassFallbackBlurEffect(blurRadiusPx)
             YousjLiquidGlassMode.Shader -> shader?.let { createLiquidGlassShaderEffect(it) }
             YousjLiquidGlassMode.ComposeBlur -> liquidGlassFallbackBlurEffect(blurRadiusPx)
             YousjLiquidGlassMode.Opaque -> null

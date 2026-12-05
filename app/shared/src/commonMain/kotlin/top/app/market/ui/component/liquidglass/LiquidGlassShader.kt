@@ -1,9 +1,13 @@
 // Yousj Market 自研液态玻璃：模糊着色器（Android AGSL）与回退。
 //
-// 模糊分两档，都是我们自己的实现：
+// 模糊分三档，都是我们自己的实现（不依赖 miuix blur）：
+// - Native（Android 12+，首选）：框架 android.graphics.RenderEffect.createBlurEffect，
+//   多遍高斯、硬件加速——AppMarket 原版磨糊质感的来源，我们自己写调用系统 API
+//   的代码，不抄回 AppMarket 原来那套 miuix blur 封装。
 // - Shader（Android 13+，RuntimeShader 可用）：下面这段 AGSL 是从零写的 5×5 高斯
 //   模糊（横纵各 5 抽头、二项式权重 1/4/6/4/1），抽头间距由 blurRadius 控制，
 //   边缘抽头钳制在层内，模糊后再把饱和度拉高 1.4 倍（提鲜，替代原来 vibrancy）。
+//   只在原生模糊不可用时用（API < 31 的设备基本没有，33+ 都有原生）。
 // - ComposeBlur（Desktop / 无着色器）：纯 Compose 的 Skia BlurEffect，同样作用在
 //   采样层上，再叠渐变底色——看起来是磨砂玻璃，不是生硬白条。
 //
@@ -26,6 +30,19 @@ import androidx.compose.ui.graphics.TileMode
  * 走纯 Compose 回退（Skiko 的着色器口径与 AGSL 不完全一致，不赌它）。
  */
 expect fun isLiquidGlassShaderSupported(): Boolean
+
+/**
+ * 系统原生模糊是否可用：Android 12+（API 31+）的 android.graphics.RenderEffect。
+ * 框架级多遍高斯、硬件加速。Desktop：一律 false。
+ */
+expect fun isNativeBlurSupported(): Boolean
+
+/**
+ * 系统原生模糊效果（Android 12+）：框架 RenderEffect.createBlurEffect 的直接调用，
+ * 我们自己写的系统 API 调用（不是 miuix blur 封装）。返回 null 表示本次构造失败，
+ * 调用方回退 ComposeBlur。
+ */
+expect fun createNativeBlurEffect(radiusPx: Float): RenderEffect?
 
 /** 平台运行时着色器：我们自研 AGSL 的载体（见上）。 */
 expect class YousjRuntimeShader(shaderSource: String) {

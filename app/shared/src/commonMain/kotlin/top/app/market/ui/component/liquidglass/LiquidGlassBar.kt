@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 顶栏磨砂条：原来 defaultBlurEffect 的 25f px 模糊，改成等效 20dp 的自研采样玻璃。 */
+/** 顶栏磨砂条：系统原生模糊 24dp（底栏同款半径，对齐 AppMarket 原版）。 */
 @Composable
 fun YousjBlurredBar(
     backdrop: YousjGlassBackdrop,
@@ -28,7 +28,7 @@ fun YousjBlurredBar(
         modifier = Modifier.yousjSampledGlass(
             backdrop = backdrop,
             shape = RectangleShape,
-            blurRadius = 20.dp,
+            blurRadius = 24.dp,
             tint = SolidColor(surface.copy(alpha = 0.8f)),
             fallback = surface,
             mode = mode,

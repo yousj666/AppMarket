@@ -35,6 +35,38 @@ private val shaderSupported: Boolean by lazy {
 
 actual fun isLiquidGlassShaderSupported(): Boolean = shaderSupported
 
+/**
+ * 系统原生模糊：Android 12+（API 31+）框架 RenderEffect.createBlurEffect，
+ * 多遍高斯、硬件加速——AppMarket 原版磨糊质感的来源。只探针一次，构造失败
+ * 也按不支持处理，调用方回退 AGSL / ComposeBlur。
+ *
+ * 注意：这里是直接调系统 android.graphics.RenderEffect，不是 miuix blur 封装；
+ * TileMode 用全限定名，文件里已 import 的 androidx.compose.ui.graphics.Shader
+ * 不能和 android.graphics.Shader 混名。
+ */
+private val nativeBlurSupported: Boolean by lazy {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        false
+    } else {
+        runCatching {
+            AndroidRenderEffectImpl.createBlurEffect(
+                1f, 1f, android.graphics.Shader.TileMode.MIRROR,
+            )
+            true
+        }.getOrDefault(false)
+    }
+}
+
+actual fun isNativeBlurSupported(): Boolean = nativeBlurSupported
+
+actual fun createNativeBlurEffect(radiusPx: Float): RenderEffect? =
+    if (!nativeBlurSupported) null
+    else runCatching {
+        AndroidRenderEffectImpl.createBlurEffect(
+            radiusPx, radiusPx, android.graphics.Shader.TileMode.MIRROR,
+        ).asComposeRenderEffect()
+    }.getOrNull()
+
 /** Android 端：平台 android.graphics.RuntimeShader（API 33+）+ Compose 包裝。 */
 actual class YousjRuntimeShader actual constructor(shaderSource: String) {
     private val shader = AndroidRuntimeShader(shaderSource)

@@ -13,6 +13,15 @@ import androidx.compose.ui.graphics.SolidColor
 actual fun isLiquidGlassShaderSupported(): Boolean = false
 
 /**
+ * Desktop 没有系统原生模糊（android.graphics.RenderEffect 是 Android 框架 API），
+ * 一律 false，走纯 Compose 回退（Skia BlurEffect）。
+ */
+actual fun isNativeBlurSupported(): Boolean = false
+
+/** Desktop 没有系统原生模糊；调用方被 isNativeBlurSupported() 挡住，永不使用。 */
+actual fun createNativeBlurEffect(radiusPx: Float): RenderEffect? = null
+
+/**
  * Desktop 没有运行时着色器；调用方被 isLiquidGlassShaderSupported() 挡住，
  * 这个类永不被构造——空实现只是为了让 expect/actual 对得上。
  */

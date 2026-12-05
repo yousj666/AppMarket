@@ -1,8 +1,9 @@
 // Yousj Market 自研液态玻璃底栏。
 //
 // 玻璃实现是我们自己的（ui/component/liquidglass）：脚手架把内容录进
-// YousjGlassBackdrop，底栏把录好的内容按相对位移重画、挂自研 AGSL 5×5 高斯模糊
-// （Android 13+）或 Skia BlurEffect（Desktop / 无着色器），再叠纵向渐变底色。
+// YousjGlassBackdrop，底栏把录好的内容按相对位移重画、挂系统原生模糊
+// （Android 12+ 框架 RenderEffect，多遍高斯硬件加速；不可用时回退自研 AGSL
+// 5×5 高斯模糊或 Skia BlurEffect），再叠纵向渐变底色。
 // 原来 AppMarket 那套 miuix blur（drawBackdrop / vibrancy / lens / BloomStroke /
 // rememberDeviceTilt）已全部不用。
 //
@@ -204,8 +205,8 @@ private fun FloatingBottomBarImpl(
             Color.White.copy(alpha = if (isDark) 0.22f else 0.4f),
         ),
     )
-    // 自研液态玻璃：Shader 档走自研 AGSL 模糊，无着色器走采样 + Skia 模糊，
-    // 用户关模糊走不透明底。
+    // 自研液态玻璃：Native 档走系统原生模糊（Android 12+ 框架 RenderEffect），
+    // 不可用时回退自研 AGSL / Skia 模糊，用户关模糊走不透明底。
     val glassMode = rememberYousjLiquidGlassMode(isBlurEnabled)
     val glassFallbackColor =
         if (isDark) Color.Black.copy(alpha = LiquidGlassFallbackAlphaDark)

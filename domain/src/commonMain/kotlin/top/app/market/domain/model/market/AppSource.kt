@@ -149,16 +149,42 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
         SourceCapabilities(
             supportsComments = false,
             supportsSameDeveloperApps = false,
-            prefersOpenLinkLaunch = true,
+            prefersOpenLinkLaunch = false,
             reportsDeltaSize = false,
             supportsTodayFeed = false,
             todayFullCoverOverlay = false,
             supportsUpdates = true,
         ),
+    ),
+    COOLAPK(
+        "coolapk",
+        SourceCapabilities(
+            supportsComments = false,
+            supportsSameDeveloperApps = false,
+            prefersOpenLinkLaunch = true,
+            reportsDeltaSize = false,
+            supportsTodayFeed = false,
+            todayFullCoverOverlay = false,
+            supportsUpdates = true,
+            supportsSearchAdsFilter = true,
+        ),
+    ),
+    APKPURE(
+        "apkpure",
+        SourceCapabilities(
+            supportsComments = false,
+            supportsSameDeveloperApps = false,
+            prefersOpenLinkLaunch = true,
+            reportsDeltaSize = false,
+            supportsTodayFeed = false,
+            todayFullCoverOverlay = false,
+            supportsUpdates = true,
+            supportsSearchAdsFilter = true,
+        ),
     );
 
     companion object {
-        val Default: Set<AppSource> = setOf(WANDOUJIA)
+        val Default: Set<AppSource> = setOf(WANDOUJIA, COOLAPK, APKPURE)
 
         /** 今日页内容来源默认值；须为声明了 [SourceCapabilities.supportsTodayFeed] 的源。 */
         val DefaultTodaySource: AppSource = XIAOMI

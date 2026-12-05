@@ -12,9 +12,10 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import top.app.market.data.platform.gunzip
 import top.app.market.domain.exception.MarketException
 import top.app.market.domain.model.download.DownloadMeta
@@ -28,11 +29,16 @@ import top.app.market.domain.model.market.ScreenshotOrientation
 import top.app.market.domain.model.market.SearchPage
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.time.DurationUnit
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlin.time.toDuration
 
 private const val Host = "https://android.clients.google.com/fdfe"
 private const val ApiHost = "https://play.googleapis.com/fdfe"
 private const val SearchPageSize = 20
 private const val BulkBatchSize = 40
+private const val SearchCacheMaxEntries = 64
 private const val DeliveryOk = 1L
 private const val ImageTypeScreenshot = 1L
 private const val ImageTypeIcon = 4L
@@ -67,16 +73,43 @@ internal class GooglePlayDelivery(
 
 /**
  * Google Play（匿名会话）数据层：搜索、详情、批量查版本、下载地址。
- * 协议字段编号由实现者按 Play 公开的 protobuf 定义编写，尚未经真实服务验证。
+ *
+ * 协议字段编号按 Play 公开的 protobuf 定义编写，2026-12-05 已用真实服务
+ * （play.googleapis.com/fdfe，匿名会话）核对过 details：文档在
+ * ResponseWrapper.payload.detailsResponse.doc，图标/截图字段号与评分字段号
+ * 与实测一致；但同一份 details 响应里 AppDetails 没有 versionCode /
+ * versionName / 大小 / 更新日志字段，版本信息只能走 bulkDetails 拿。
+ * search 与 bulkDetails 在该 host 上只回空壳（无文档条目），须在
+ * android.clients.google.com 或真机上再核一次。
+ *
+ * 防 429 共五层：① fdfe 请求最小间隔节流；② 429/5xx/传输失败指数退避重试，
+ * 遵守 Retry-After；③ 429 必换会话（强制刷新，不只 401 才刷），同一会话连
+ * 续失败满阈值后自动换发放器账号；④ 搜索结果短时缓存；⑤ checkUpdates 逐批
+ * 串行，绝不并行爆冲。
  */
 internal class GooglePlayApi(
     private val client: HttpClient,
     private val sessions: GooglePlaySessionProvider,
     private val config: GooglePlayConfig,
 ) {
+    private val throttleMutex = Mutex()
+    private var lastRequestMark: TimeMark? = null
+
+    private val searchCache = LinkedHashMap<String, CachedSearch>()
+    private val searchCacheMutex = Mutex()
+
+    private class CachedSearch(val page: SearchPage, val at: TimeMark)
+
     suspend fun search(keyword: String, page: Int): SearchPage {
         val query = keyword.trim()
         if (query.isEmpty()) return SearchPage(emptyList(), hasMore = false)
+        val cacheKey = "${query.lowercase()}|$page"
+        val cached = searchCacheMutex.withLock {
+            val hit = searchCache[cacheKey]
+            if (hit != null && hit.at.elapsedNow() < config.searchCacheTtl) hit.page else null
+        }
+        if (cached != null) return cached
+
         val root = fdfe("$Host/search") {
             parameter("c", 3)
             parameter("q", query)
@@ -85,19 +118,29 @@ internal class GooglePlayApi(
         }
         val docs = LinkedHashMap<String, GooglePlayDoc>()
         collectDocs(root, docs)
-        if (docs.isEmpty()) return SearchPage(emptyList(), hasMore = false)
-
-        // 搜索结果里的图标常缺失，用批量详情补全
-        val detailed = runCatching { bulkDetails(docs.keys.toList()) }.getOrDefault(emptyList())
-            .associateBy { it.packageName }
-        val items = docs.values.map { (detailed[it.packageName] ?: it).toAppInfo() }
-        return SearchPage(items = items, hasMore = docs.size >= SearchPageSize)
+        val result = if (docs.isEmpty()) {
+            SearchPage(emptyList(), hasMore = false)
+        } else {
+            // 搜索结果里的图标常缺失，用批量详情补全
+            val detailed = runCatching { bulkDetails(docs.keys.toList()) }.getOrDefault(emptyList())
+                .associateBy { it.packageName }
+            val items = docs.values.map { (detailed[it.packageName] ?: it).toAppInfo() }
+            SearchPage(items = items, hasMore = docs.size >= SearchPageSize)
+        }
+        searchCacheMutex.withLock {
+            if (searchCache.size >= SearchCacheMaxEntries) {
+                searchCache.keys.firstOrNull()?.let { searchCache.remove(it) }
+            }
+            searchCache[cacheKey] = CachedSearch(result, TimeSource.Monotonic.markNow())
+        }
+        return result
     }
 
     suspend fun appDetail(packageName: String): AppDetail {
         val pkg = packageName.trim()
         val root = fdfe("$Host/details") { parameter("doc", pkg) }
-        val doc = root.msg(2)?.msg(4)?.let(::toDoc)
+        // 实测：文档在 payload.detailsResponse.doc；保留旧路径作回退
+        val doc = (root.msg(1)?.msg(2)?.msg(4) ?: root.msg(2)?.msg(4))?.let(::toDoc)
             ?: throw MarketException("Google Play 未找到该应用：$pkg")
         val description = cleanHtml(doc.description)
         return AppDetail(
@@ -145,15 +188,14 @@ internal class GooglePlayApi(
         )
     }
 
-    /** 已装应用里 Play 上版本号更高的，按批并行查询。 */
+    /** 已装应用里 Play 上版本号更高的，逐批串行查询（节流保证最小间隔）。 */
     suspend fun checkUpdates(installed: List<InstalledPackage>): List<MarketAppInfo> {
         if (installed.isEmpty()) return emptyList()
         val localByPackage = installed.associateBy(InstalledPackage::packageName)
-        val remote = coroutineScope {
-            localByPackage.keys.chunked(BulkBatchSize)
-                .map { batch -> async { runCatching { bulkDetails(batch) }.getOrDefault(emptyList()) } }
-                .awaitAll()
-                .flatten()
+        val remote = buildList {
+            for (batch in localByPackage.keys.chunked(BulkBatchSize)) {
+                addAll(runCatching { bulkDetails(batch) }.getOrDefault(emptyList()))
+            }
         }
         return remote.mapNotNull { doc ->
             val local = localByPackage[doc.packageName] ?: return@mapNotNull null
@@ -181,40 +223,126 @@ internal class GooglePlayApi(
         }
         val response = root.msg(1)?.msg(21) ?: throw MarketException("Google Play 未返回下载信息")
         val status = response.long(1)
+        // 实测：未 acquire 的有效 vc 也回 status=2；acquire 请求格式尚未验证，
+        // 见 downloadMeta 注释——先按原语义抛错，不把半截下载交给安装管线。
         if (status != DeliveryOk) throw MarketException("Google Play 未提供下载（status=$status）")
         val data = response.msg(2) ?: throw MarketException("Google Play 未返回下载信息")
         val baseUrl = data.str(3).ifBlank { throw MarketException("Google Play 未返回下载地址") }
+        if (!baseUrl.startsWith("https://", ignoreCase = true)) {
+            throw MarketException("Google Play 返回了不安全的下载地址")
+        }
         return GooglePlayDelivery(
             baseUrl = baseUrl,
             baseSize = data.long(1),
             sha256 = toHex(data.str(19)),
             splits = data.msgs(15).mapNotNull { split ->
                 val url = split.str(4).ifBlank { split.str(5) }
-                if (url.isBlank()) null else GooglePlayDelivery.Split(split.str(1), url, split.long(2))
+                if (url.isBlank() || !url.startsWith("https://", ignoreCase = true)) {
+                    null
+                } else {
+                    GooglePlayDelivery.Split(split.str(1), url, split.long(2))
+                }
             },
             cookies = data.msgs(5).map { it.str(1) to it.str(2) }.filter { it.first.isNotBlank() },
         )
     }
 
-    /** 请求 fdfe 接口并解出 ResponseWrapper；令牌失效（401）时刷新会话重试一次。 */
+    /**
+     * 请求 fdfe 接口并解出 ResponseWrapper。
+     * 429：遵守 Retry-After 指数退避重试，且每次重试前强制换会话（共享账号已被限流，
+     * 沿用旧会话只会继续吃 429）；401：刷新会话重试一次；5xx 与传输层失败同样退避重试。
+     */
     private suspend fun fdfe(
         url: String,
         body: ByteArray? = null,
         configure: HttpRequestBuilder.() -> Unit = {},
     ): PbMessage {
-        var response = send(url, body, sessions.get(), configure)
-        if (response.status == HttpStatusCode.Unauthorized) {
-            response = send(url, body, sessions.get(forceRefresh = true), configure)
+        var forceSessionRefresh = false
+        var refreshedForAuth = false
+        var attempt = 0
+        while (true) {
+            throttle()
+            val session = sessions.get(forceRefresh = forceSessionRefresh)
+            forceSessionRefresh = false
+            val response = try {
+                send(url, body, session, configure)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                sessions.noteFailure()
+                if (attempt >= config.maxAttempts - 1) {
+                    throw MarketException("Google Play 请求失败（${error.message ?: "网络错误"}）")
+                }
+                delay(retryDelayMillis(null, attempt, config.baseBackoffMs, config.maxBackoffMs))
+                attempt++
+                continue
+            }
+            when (response.status) {
+                HttpStatusCode.Unauthorized -> {
+                    sessions.noteFailure()
+                    drain(response)
+                    if (refreshedForAuth) throw MarketException("Google Play 会话已失效，请稍后再试")
+                    refreshedForAuth = true
+                    forceSessionRefresh = true
+                }
+                HttpStatusCode.TooManyRequests -> {
+                    sessions.noteFailure()
+                    val retryAfter = response.headers[HttpHeaders.RetryAfter]
+                    drain(response)
+                    if (attempt >= config.maxAttempts - 1) {
+                        throw MarketException("Google Play 请求过于频繁（429），请稍后再试")
+                    }
+                    delay(retryDelayMillis(retryAfter, attempt, config.baseBackoffMs, config.maxBackoffMs))
+                    forceSessionRefresh = true
+                    attempt++
+                }
+                else -> {
+                    if (!response.status.isSuccess()) {
+                        val status = response.status
+                        drain(response)
+                        if (status.value in 500..599 && attempt < config.maxAttempts - 1) {
+                            delay(retryDelayMillis(null, attempt, config.baseBackoffMs, config.maxBackoffMs))
+                            attempt++
+                            continue
+                        }
+                        throw MarketException("Google Play 请求失败（HTTP ${status.value}）")
+                    }
+                    sessions.noteSuccess()
+                    var bytes = response.readRawBytes()
+                    if (bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) bytes = gunzip(bytes)
+                    val root = PbMessage.tryParse(bytes) ?: throw MarketException("Google Play 返回了无法解析的响应")
+                    if (root.msg(1) == null) {
+                        val message = root.msg(2)?.str(2).orEmpty()
+                        throw MarketException(message.ifBlank { "Google Play 返回了空响应" })
+                    }
+                    return root
+                }
+            }
         }
-        if (!response.status.isSuccess()) throw MarketException("Google Play 请求失败（HTTP ${response.status.value}）")
-        var bytes = response.readRawBytes()
-        if (bytes.size > 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) bytes = gunzip(bytes)
-        val root = PbMessage.tryParse(bytes) ?: throw MarketException("Google Play 返回了无法解析的响应")
-        if (root.msg(1) == null) {
-            val message = root.msg(2)?.str(2).orEmpty()
-            throw MarketException(message.ifBlank { "Google Play 返回了空响应" })
+    }
+
+    /** 读掉错误响应体，释放连接；失败时忽略。 */
+    private suspend fun drain(response: HttpResponse) {
+        runCatching { response.readRawBytes() }
+    }
+
+    /**
+     * Play 请求节流：任意两次 fdfe 调用之间至少间隔 [GooglePlayConfig.minRequestIntervalMs]。
+     * 下一次可发时刻按“上次计划发出时刻 + 间隔”算，突发排队不会把间隔压塌。
+     */
+    private suspend fun throttle() {
+        val waitMs = throttleMutex.withLock {
+            val now = TimeSource.Monotonic.markNow()
+            val last = lastRequestMark
+            val wait = if (last == null) {
+                0L
+            } else {
+                (config.minRequestIntervalMs - last.elapsedNow().inWholeMilliseconds).coerceAtLeast(0L)
+            }
+            lastRequestMark = now + wait.toDuration(DurationUnit.MILLISECONDS)
+            wait
         }
-        return root
+        if (waitMs > 0) delay(waitMs)
     }
 
     private suspend fun send(
@@ -276,19 +404,30 @@ internal class GooglePlayApi(
         val packageName = doc.str(1).ifBlank { app?.str(14).orEmpty() }
         if (packageName.isBlank()) return null
         val images = doc.msgs(10)
-        val rating = doc.msg(14)?.float(2)?.toDouble() ?: 0.0
+        // 实测：评分既有 fixed32 字段 2（约 3.83），也有字符串字段 17（"3.8"），以后者兜底
+        val ratingMessage = doc.msg(14)
+        val rating = ratingMessage?.float(2)?.toDouble()?.takeIf { it > 0.0 }
+            ?: ratingMessage?.str(17)?.toDoubleOrNull()
+            ?: 0.0
+        // 实测：下载量字符串是中文 "超过1,000,000,000次下载"，数字过滤后可用；字段 53 是原始数量兜底
+        val downloadCount = app?.str(13)?.filter(Char::isDigit)?.toLongOrNull()
+            ?: app?.long(53)?.takeIf { it > 0L }
+            ?: 0L
         return GooglePlayDoc(
             packageName = packageName,
             title = doc.str(5),
             developer = doc.str(6).ifBlank { app?.str(1).orEmpty() },
             description = doc.str(7),
+            // 注意：2026-12-05 实测 details 响应里 AppDetails 没有 versionCode(3) /
+            // versionName(4) / 大小(17) / 更新日志(15) 字段，这些值只能走 bulkDetails；
+            // 字段号先保留，待 android.clients.google.com 一侧核对后再定。
             versionCode = app?.long(3) ?: 0L,
             versionName = app?.str(4).orEmpty(),
             icon = images.firstOrNull { it.long(1) == ImageTypeIcon }?.str(5).orEmpty(),
             screenshots = images.filter { it.long(1) == ImageTypeScreenshot }.map { it.str(5) }.filter(String::isNotBlank),
             size = app?.msgs(17)?.firstOrNull()?.long(3) ?: 0L,
             rating = rating,
-            downloadCount = app?.str(13)?.filter(Char::isDigit)?.toLongOrNull() ?: 0L,
+            downloadCount = downloadCount,
             changeLog = cleanHtml(app?.str(15).orEmpty()),
         )
     }

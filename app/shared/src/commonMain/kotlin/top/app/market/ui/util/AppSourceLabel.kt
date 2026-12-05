@@ -3,7 +3,9 @@ package top.app.market.ui.util
 import androidx.compose.runtime.Composable
 import top.app.market.domain.model.market.AppSource
 import top.app.market.resources.Res
+import top.app.market.resources.source_apkpure
 import top.app.market.resources.source_box7723
+import top.app.market.resources.source_coolapk
 import top.app.market.resources.source_fdroid
 import top.app.market.resources.source_google_play
 import top.app.market.resources.source_honor
@@ -31,4 +33,6 @@ fun appSourceLabel(source: AppSource): String = when (source) {
     AppSource.FDROID -> stringResource(Res.string.source_fdroid)
     AppSource.GOOGLE_PLAY -> stringResource(Res.string.source_google_play)
     AppSource.TENCENT -> stringResource(Res.string.source_tencent)
+    AppSource.COOLAPK -> stringResource(Res.string.source_coolapk)
+    AppSource.APKPURE -> stringResource(Res.string.source_apkpure)
 }

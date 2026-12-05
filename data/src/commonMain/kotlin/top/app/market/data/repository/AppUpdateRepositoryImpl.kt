@@ -32,62 +32,70 @@ class AppUpdateRepositoryImpl(
     private val json: Json,
 ) : AppUpdateRepository {
 
+    /**
+     * 查本应用（Yousj Market）的新版本。返回 null 只代表“没有更新”，不代表
+     * “检查失败”：网络/服务端异常直接抛给调用方（AppUpdateViewModel 在手动
+     * 检查时以 CheckFailed 事件上报），不能再像以前那样一律吞成 null——否则
+     * 断网时手动检查也会谎报“已是最新版本”。
+     */
     override suspend fun checkForUpdate(currentVersionName: String): AppReleaseInfo? = withContext(Dispatchers.IO) {
-        try {
-            val response = client.get(GITHUB_API_URL) {
-                header("Accept", "application/vnd.github+json")
-                header("User-Agent", "AppMarket-App")
-            }
-            if (!response.status.isSuccess()) {
-                return@withContext null
-            }
-            val bodyText = response.bodyAsText()
-            val releaseDto = json.decodeFromString<GitHubReleaseDto>(bodyText)
-
-            val tagName = releaseDto.tagName.orEmpty()
-            val cleanRemoteVersion = tagName.trimStart('v', 'V')
-            val cleanLocalVersion = currentVersionName.trimStart('v', 'V')
-
-            if (cleanRemoteVersion.isBlank() || !isNewerVersion(cleanRemoteVersion, cleanLocalVersion)) {
-                return@withContext null
-            }
-
-            val htmlUrl = releaseDto.htmlUrl.orEmpty()
-            var apkUrl = htmlUrl
-            val assets = releaseDto.assets
-            if (assets != null) {
-                for (asset in assets) {
-                    val name = asset.name.orEmpty()
-                    if (name.endsWith(".apk", ignoreCase = true)) {
-                        val downloadUrl = asset.browserDownloadUrl
-                        if (!downloadUrl.isNullOrBlank()) {
-                            apkUrl = downloadUrl
-                            break
-                        }
-                    }
-                }
-            }
-
-            val mirrorDownloadUrl = if (apkUrl.startsWith("http://") || apkUrl.startsWith("https://")) {
-                "$MIRROR_PREFIX$apkUrl"
-            } else {
-                apkUrl
-            }
-
-            AppReleaseInfo(
-                versionName = cleanRemoteVersion,
-                releaseNotes = releaseDto.body.orEmpty(),
-                downloadUrl = apkUrl,
-                mirrorDownloadUrl = mirrorDownloadUrl,
-                htmlUrl = htmlUrl,
-            )
-        } catch (_: Exception) {
-            null
+        val response = client.get(GITHUB_API_URL) {
+            header("Accept", "application/vnd.github+json")
+            header("User-Agent", "AppMarket-App")
         }
+        if (!response.status.isSuccess()) {
+            // 仓库还没有任何 Release 时 GitHub 回 404，这才算“没有更新”。
+            if (response.status.value == 404) return@withContext null
+            throw IllegalStateException("GitHub releases request failed: HTTP ${response.status.value}")
+        }
+        val bodyText = response.bodyAsText()
+        val releaseDto = json.decodeFromString<GitHubReleaseDto>(bodyText)
+
+        val tagName = releaseDto.tagName.orEmpty()
+        val cleanRemoteVersion = tagName.trimStart('v', 'V')
+        val cleanLocalVersion = currentVersionName.trimStart('v', 'V')
+
+        if (cleanRemoteVersion.isBlank() || !isNewerVersion(cleanRemoteVersion, cleanLocalVersion)) {
+            return@withContext null
+        }
+
+        val htmlUrl = releaseDto.htmlUrl.orEmpty()
+        var apkUrl = htmlUrl
+        val assets = releaseDto.assets.orEmpty()
+            .filter { asset ->
+                val name = asset.name.orEmpty()
+                name.endsWith(".apk", ignoreCase = true) &&
+                    !asset.browserDownloadUrl.isNullOrBlank()
+            }
+        // CI 每个 Release 只传一个 APK；仍按优先级挑，避免以后多产物时
+        // 拿到 debug 包或非 release 包：-release.apk 优先，其次第一个 APK。
+        val apkAsset = assets.firstOrNull { asset ->
+            asset.name.orEmpty().endsWith("-release.apk", ignoreCase = true)
+        } ?: assets.firstOrNull { asset ->
+            !asset.name.orEmpty().contains("debug", ignoreCase = true)
+        } ?: assets.firstOrNull()
+        apkAsset?.browserDownloadUrl?.let { apkUrl = it }
+
+        val mirrorDownloadUrl = if (apkUrl.startsWith("http://") || apkUrl.startsWith("https://")) {
+            "$MIRROR_PREFIX$apkUrl"
+        } else {
+            apkUrl
+        }
+
+        AppReleaseInfo(
+            versionName = cleanRemoteVersion,
+            releaseNotes = releaseDto.body.orEmpty(),
+            downloadUrl = apkUrl,
+            mirrorDownloadUrl = mirrorDownloadUrl,
+            htmlUrl = htmlUrl,
+        )
     }
 
     companion object {
-        private const val GITHUB_API_URL = "https://api.github.com/repos/HSSkyBoy/AppMarket/releases/latest"
+        // 自更新必须查本 fork 的 Release，不能再查上游 HSSkyBoy/AppMarket——
+        // 否则会把上游版当成新版推给 Yousj Market 用户（仓库 remote 与 CI 发版
+        // 都在 yousj666/AppMarket）。
+        private const val GITHUB_API_URL = "https://api.github.com/repos/yousj666/AppMarket/releases/latest"
         private const val MIRROR_PREFIX = "https://gh-proxy.com/"
 
         internal fun isNewerVersion(remote: String, local: String): Boolean {

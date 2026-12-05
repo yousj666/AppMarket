@@ -1,6 +1,8 @@
 package top.app.market.data.install.backend
 
 import android.content.pm.PackageInstaller
+import top.app.market.data.install.InstallPipelineException
+import top.app.market.domain.model.install.InstallFailureCode
 import top.app.market.domain.model.installer.InstallerMode
 import java.io.Closeable
 
@@ -27,7 +29,15 @@ internal class InstallerBackendSelector(
     private val backends = listOf(standard, root, shizuku).associateBy { it.mode }
 
     fun get(mode: InstallerMode): InstallerBackend =
-        requireNotNull(backends[mode]) { "No installer backend registered for $mode" }
+        backends[mode] ?: throw InstallPipelineException(
+            when (mode) {
+                InstallerMode.THIRD_PARTY -> InstallFailureCode.THIRD_PARTY_UNAVAILABLE
+                InstallerMode.ROOT -> InstallFailureCode.ROOT_UNAVAILABLE
+                InstallerMode.SHIZUKU -> InstallFailureCode.SHIZUKU_UNAVAILABLE
+                InstallerMode.STANDARD -> InstallFailureCode.UNKNOWN
+            },
+            "No installer backend registered for $mode",
+        )
 }
 
 internal const val XIAOMI_MARKET_PACKAGE_NAME = "com.xiaomi.market"

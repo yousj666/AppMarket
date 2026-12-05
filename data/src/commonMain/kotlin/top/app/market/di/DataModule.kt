@@ -29,6 +29,12 @@ import top.app.market.data.repository.Box7723RepositoryImpl
 import top.app.market.data.remote.tencent.TencentApi
 import top.app.market.data.repository.TencentRepositoryImpl
 import top.app.market.domain.repository.TencentRepository
+import top.app.market.data.remote.coolapk.CoolapkApi
+import top.app.market.data.repository.CoolapkRepositoryImpl
+import top.app.market.domain.repository.CoolapkRepository
+import top.app.market.data.remote.apkpure.ApkpureApi
+import top.app.market.data.repository.ApkpureRepositoryImpl
+import top.app.market.domain.repository.ApkpureRepository
 import top.app.market.data.remote.googleplay.GooglePlayApi
 import top.app.market.data.remote.googleplay.GooglePlayConfig
 import top.app.market.data.remote.googleplay.GooglePlaySessionProvider
@@ -136,6 +142,10 @@ private val commonDataModule = module {
     singleOf(::GooglePlaySessionProvider)
     singleOf(::GooglePlayApi)
     singleOf(::GooglePlayRepositoryImpl) { bind<GooglePlayRepository>() }
+    singleOf(::CoolapkApi)
+    singleOf(::CoolapkRepositoryImpl) { bind<CoolapkRepository>() }
+    singleOf(::ApkpureApi)
+    singleOf(::ApkpureRepositoryImpl) { bind<ApkpureRepository>() }
     singleOf(::MarketSourceRepositoryImpl) { bind<MarketSourceRepository>() }
     singleOf(::AppUpdateRepositoryImpl) { bind<AppUpdateRepository>() }
 

@@ -15,6 +15,8 @@ import top.app.market.domain.model.today.TodayArticle
 import top.app.market.domain.model.today.TodayFeedPage
 import top.app.market.domain.model.update.ManualUpdateRequest
 import top.app.market.domain.model.update.ManualUpdateResult
+import top.app.market.domain.repository.ApkpureRepository
+import top.app.market.domain.repository.CoolapkRepository
 import top.app.market.domain.repository.HonorRepository
 import top.app.market.domain.repository.HuaweiRepository
 import top.app.market.domain.repository.MarketRepository
@@ -43,6 +45,8 @@ internal class MarketSourceRepositoryImpl(
     private val fdroid: top.app.market.domain.repository.FDroidRepository,
     private val googlePlay: top.app.market.domain.repository.GooglePlayRepository,
     private val tencent: top.app.market.domain.repository.TencentRepository,
+    private val coolapk: CoolapkRepository,
+    private val apkpure: ApkpureRepository,
 ) : MarketSourceRepository {
     override suspend fun search(source: AppSource, keyword: String, page: Int): SearchPage = when (source) {
         AppSource.XIAOMI -> market.search(keyword, page)
@@ -57,6 +61,8 @@ internal class MarketSourceRepositoryImpl(
         AppSource.FDROID -> fdroid.search(keyword, page)
         AppSource.GOOGLE_PLAY -> googlePlay.search(keyword, page)
         AppSource.TENCENT -> tencent.search(keyword, page)
+        AppSource.COOLAPK -> coolapk.search(keyword, page)
+        AppSource.APKPURE -> apkpure.search(keyword, page)
     }
 
     override suspend fun categoryApps(
@@ -109,6 +115,8 @@ internal class MarketSourceRepositoryImpl(
         AppSource.FDROID -> fdroid.appDetail(packageName)
         AppSource.GOOGLE_PLAY -> googlePlay.appDetail(packageName)
         AppSource.TENCENT -> tencent.appDetail(packageName)
+        AppSource.COOLAPK -> coolapk.appDetail(packageName)
+        AppSource.APKPURE -> apkpure.appDetail(packageName)
     }
 
     override suspend fun appComments(source: AppSource, app: MarketAppInfo): AppComments {
@@ -136,6 +144,8 @@ internal class MarketSourceRepositoryImpl(
         AppSource.FDROID -> fdroid.downloadMeta(app)
         AppSource.GOOGLE_PLAY -> googlePlay.downloadMeta(app)
         AppSource.TENCENT -> tencent.downloadMeta(app)
+        AppSource.COOLAPK -> coolapk.downloadMeta(app)
+        AppSource.APKPURE -> apkpure.downloadMeta(app)
     }
 
     override suspend fun downloadUpdateMeta(source: AppSource, app: MarketAppInfo): DownloadMeta = when (source) {
@@ -145,6 +155,9 @@ internal class MarketSourceRepositoryImpl(
         AppSource.FDROID -> fdroid.downloadMeta(app)
         AppSource.GOOGLE_PLAY -> googlePlay.downloadMeta(app)
         AppSource.TENCENT -> tencent.downloadMeta(app)
+        // 酷安 / APKPure 无增量更新协议，更新下载与首次下载相同
+        AppSource.COOLAPK -> coolapk.downloadMeta(app)
+        AppSource.APKPURE -> apkpure.downloadMeta(app)
         // 豌豆荚 / 7723 无原生更新元数据协议，回退小米商店解析
         AppSource.WANDOUJIA, AppSource.BOX7723 -> market.downloadUpdateMeta(app.onXiaomi())
         AppSource.OPPO -> oppo.downloadUpdateMeta(app)
@@ -169,6 +182,8 @@ internal class MarketSourceRepositoryImpl(
         AppSource.FDROID -> flow { emit(fdroid.checkUpdates()) }
         AppSource.GOOGLE_PLAY -> flow { emit(googlePlay.checkUpdates()) }
         AppSource.TENCENT -> flow { emit(tencent.checkUpdates()) }
+        AppSource.COOLAPK -> flow { emit(coolapk.checkUpdates()) }
+        AppSource.APKPURE -> flow { emit(apkpure.checkUpdates()) }
         AppSource.BOX7723 -> flow { emit(emptyList()) }
     }
 
@@ -176,8 +191,8 @@ internal class MarketSourceRepositoryImpl(
         when (source) {
             AppSource.XIAOMI -> market.checkManualUpdate(request)
             AppSource.VIVO -> vivo.checkManualUpdate(request)
-            // 豌豆荚 / 7723 / F-Droid 无原生手动更新协议，回退小米商店解析
-            AppSource.WANDOUJIA, AppSource.BOX7723, AppSource.FDROID, AppSource.GOOGLE_PLAY, AppSource.TENCENT -> market.checkManualUpdate(request)
+            // 豌豆荚 / 7723 / F-Droid / 酷安 / APKPure 无原生手动更新协议，回退小米商店解析
+            AppSource.WANDOUJIA, AppSource.BOX7723, AppSource.FDROID, AppSource.GOOGLE_PLAY, AppSource.TENCENT, AppSource.COOLAPK, AppSource.APKPURE -> market.checkManualUpdate(request)
             AppSource.OPPO -> oppo.checkManualUpdate(request)
             AppSource.SAMSUNG -> samsung.checkManualUpdate(request)
             AppSource.HONOR -> honor.checkManualUpdate(request)
@@ -188,8 +203,8 @@ internal class MarketSourceRepositoryImpl(
     override suspend fun goldMiFeed(source: AppSource, page: Int, pageSize: Int): TodayFeedPage =
         when (source) {
             AppSource.OPPO -> oppo.beautyFeed(page, pageSize)
-            // 豌豆荚 / 三星 / 华为 / 荣耀 / 7723 / F-Droid 无独立今日内容，回退小米商店今日
-            AppSource.XIAOMI, AppSource.WANDOUJIA, AppSource.SAMSUNG, AppSource.HUAWEI, AppSource.HONOR, AppSource.BOX7723, AppSource.FDROID, AppSource.GOOGLE_PLAY, AppSource.TENCENT ->
+            // 豌豆荚 / 三星 / 华为 / 荣耀 / 7723 / F-Droid / 酷安 / APKPure 无独立今日内容，回退小米商店今日
+            AppSource.XIAOMI, AppSource.WANDOUJIA, AppSource.SAMSUNG, AppSource.HUAWEI, AppSource.HONOR, AppSource.BOX7723, AppSource.FDROID, AppSource.GOOGLE_PLAY, AppSource.TENCENT, AppSource.COOLAPK, AppSource.APKPURE ->
                 today.goldMiFeed(page, pageSize)
 
             AppSource.VIVO -> vivo.auroraFeed(page, pageSize)
@@ -199,7 +214,7 @@ internal class MarketSourceRepositoryImpl(
     override suspend fun todayArticle(source: AppSource, rId: String): TodayArticle =
         when (source) {
             AppSource.OPPO -> oppo.beautyArticle(rId)
-            AppSource.XIAOMI, AppSource.WANDOUJIA, AppSource.SAMSUNG, AppSource.HUAWEI, AppSource.HONOR, AppSource.BOX7723, AppSource.FDROID, AppSource.GOOGLE_PLAY, AppSource.TENCENT ->
+            AppSource.XIAOMI, AppSource.WANDOUJIA, AppSource.SAMSUNG, AppSource.HUAWEI, AppSource.HONOR, AppSource.BOX7723, AppSource.FDROID, AppSource.GOOGLE_PLAY, AppSource.TENCENT, AppSource.COOLAPK, AppSource.APKPURE ->
                 today.todayArticle(rId)
 
             AppSource.VIVO -> vivo.auroraArticle(rId)

@@ -16,12 +16,16 @@ internal class PrivilegedPackageInstallerFactory(
         callerPackageName: String,
         closeAction: () -> Unit = {},
     ): PackageInstallerAccess {
+        // ServiceManager 在服务未就绪时会返回 null；不加判空会在 wrapBinder /
+        // asInterface 里爆 NPE，最终被当成 UNKNOWN。调用方（Root/Shizuku 后端）
+        // 各自把它映射成对应的 UNAVAILABLE 错误码。
         val packageManagerBinder = serviceManagerGetService("package")
+            ?: throw IllegalStateException("Package service binder is unavailable")
         val packageManager = asInterface("android.content.pm.IPackageManager", wrapBinder(packageManagerBinder))
         val packageInstallerInterface = packageManager.javaClass.methods
             .firstOrNull { it.name == "getPackageInstaller" && it.parameterCount == 0 }
             ?.invoke(packageManager) as? IInterface
-            ?: error("Unable to resolve IPackageInstaller")
+            ?: throw IllegalStateException("Unable to resolve IPackageInstaller")
         val packageInstaller = asInterface(
             "android.content.pm.IPackageInstaller",
             wrapBinder(packageInstallerInterface.asBinder()),

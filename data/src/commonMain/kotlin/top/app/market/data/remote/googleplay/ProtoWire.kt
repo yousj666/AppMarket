@@ -1,7 +1,8 @@
 package top.app.market.data.remote.googleplay
 
 /**
- * 最小 protobuf 线格式读写：只支持本模块用到的 varint / 定长 / 长度前缀字段，不依赖 protobuf 运行时。
+ * 最小 protobuf 线格式读写：支持 varint / 定长 / 长度前缀 / group（wire type 3/4，
+ * Play 图片消息用组装宽高）字段，不依赖 protobuf 运行时。
  * 读取时按需把长度前缀字段当作嵌套消息解析，结构未知的响应也能逐层遍历。
  */
 internal class PbMessage private constructor(private val fields: Map<Int, List<Any>>) {
@@ -14,14 +15,29 @@ internal class PbMessage private constructor(private val fields: Map<Int, List<A
 
     fun float(number: Int): Float = (fields[number]?.firstOrNull() as? Int)?.let(Float::fromBits) ?: 0f
 
-    fun msg(number: Int): PbMessage? = (fields[number]?.firstOrNull() as? ByteArray)?.let(::tryParse)
+    /** 长度前缀字段或 group 字段都能当作嵌套消息取。 */
+    fun msg(number: Int): PbMessage? = when (val value = fields[number]?.firstOrNull()) {
+        is PbMessage -> value
+        is ByteArray -> tryParse(value)
+        else -> null
+    }
 
     fun msgs(number: Int): List<PbMessage> =
-        fields[number].orEmpty().mapNotNull { (it as? ByteArray)?.let(::tryParse) }
+        fields[number].orEmpty().mapNotNull {
+            when (it) {
+                is PbMessage -> it
+                is ByteArray -> tryParse(it)
+                else -> null
+            }
+        }
 
-    /** 所有能解析成消息的非空长度前缀字段，用于遍历结构未知的响应。 */
+    /** 所有能解析成消息的非空长度前缀字段与 group 字段，用于遍历结构未知的响应。 */
     fun children(): List<PbMessage> = fields.values.flatten().mapNotNull { value ->
-        (value as? ByteArray)?.takeIf { it.isNotEmpty() }?.let(::tryParse)
+        when (value) {
+            is PbMessage -> value
+            is ByteArray -> value.takeIf { it.isNotEmpty() }?.let(::tryParse)
+            else -> null
+        }
     }
 
     companion object {
@@ -34,7 +50,6 @@ internal class PbMessage private constructor(private val fields: Map<Int, List<A
         }
 
         fun parse(bytes: ByteArray): PbMessage {
-            val fields = LinkedHashMap<Int, MutableList<Any>>()
             var pos = 0
 
             fun varint(): Long {
@@ -49,38 +64,58 @@ internal class PbMessage private constructor(private val fields: Map<Int, List<A
                 }
             }
 
-            var guard = 0
-            while (pos < bytes.size) {
-                require(++guard < MaxFields) { "Too many fields" }
-                val tag = varint()
-                val number = (tag ushr 3).toInt()
-                require(number > 0) { "Bad field number" }
-                val value: Any = when ((tag and 7).toInt()) {
-                    0 -> varint()
-                    1 -> {
-                        require(pos + 8 <= bytes.size) { "Truncated fixed64" }
-                        var v = 0L
-                        for (i in 7 downTo 0) v = (v shl 8) or (bytes[pos + i].toLong() and 0xff)
-                        pos += 8
-                        v
-                    }
-                    2 -> {
-                        val length = varint()
-                        require(length in 0..(bytes.size - pos).toLong()) { "Bad length" }
-                        bytes.copyOfRange(pos, pos + length.toInt()).also { pos += length.toInt() }
-                    }
-                    5 -> {
-                        require(pos + 4 <= bytes.size) { "Truncated fixed32" }
-                        var v = 0
-                        for (i in 3 downTo 0) v = (v shl 8) or (bytes[pos + i].toInt() and 0xff)
-                        pos += 4
-                        v
-                    }
-                    else -> throw IllegalArgumentException("Unsupported wire type")
+            /** 解析一组字段；遇到与 [endGroup] 匹配的 end-group 标记时停下并返回。 */
+            fun parseFields(endGroup: Int?): Map<Int, List<Any>> {
+                val fields = LinkedHashMap<Int, MutableList<Any>>()
+                fun add(number: Int, value: Any) {
+                    fields.getOrPut(number) { mutableListOf() }.add(value)
                 }
-                fields.getOrPut(number) { mutableListOf() }.add(value)
+                var guard = 0
+                while (pos < bytes.size) {
+                    require(++guard < MaxFields) { "Too many fields" }
+                    val tag = varint()
+                    val number = (tag ushr 3).toInt()
+                    require(number > 0) { "Bad field number" }
+                    when ((tag and 7).toInt()) {
+                        0 -> add(number, varint())
+                        1 -> {
+                            require(pos + 8 <= bytes.size) { "Truncated fixed64" }
+                            var v = 0L
+                            for (i in 7 downTo 0) v = (v shl 8) or (bytes[pos + i].toLong() and 0xff)
+                            pos += 8
+                            add(number, v)
+                        }
+                        2 -> {
+                            val length = varint()
+                            require(length in 0..(bytes.size - pos).toLong()) { "Bad length" }
+                            add(number, bytes.copyOfRange(pos, pos + length.toInt()).also { pos += length.toInt() })
+                        }
+                        3 -> {
+                            // protobuf group（wire type 3/4）：Play 的图片消息用组装宽高，
+                            // 不支持会让 tryParse 整个失败、图标与截图全丢。
+                            add(number, PbMessage(parseFields(number)))
+                        }
+                        4 -> {
+                            if (endGroup == null || number != endGroup) {
+                                throw IllegalArgumentException("Unexpected end group")
+                            }
+                            return fields
+                        }
+                        5 -> {
+                            require(pos + 4 <= bytes.size) { "Truncated fixed32" }
+                            var v = 0
+                            for (i in 3 downTo 0) v = (v shl 8) or (bytes[pos + i].toInt() and 0xff)
+                            pos += 4
+                            add(number, v)
+                        }
+                        else -> throw IllegalArgumentException("Unsupported wire type")
+                    }
+                }
+                if (endGroup != null) throw IllegalArgumentException("Unterminated group")
+                return fields
             }
-            return PbMessage(fields)
+
+            return PbMessage(parseFields(null))
         }
     }
 }

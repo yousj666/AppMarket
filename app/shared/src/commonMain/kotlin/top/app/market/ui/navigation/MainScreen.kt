@@ -52,6 +52,7 @@ import top.app.market.platform.UiPlatform
 import top.app.market.resources.Res
 import top.app.market.resources.nav_apps
 import top.app.market.resources.nav_games
+import top.app.market.resources.nav_muse
 import top.app.market.resources.nav_search
 import top.app.market.resources.nav_settings
 import top.app.market.resources.nav_today
@@ -62,6 +63,7 @@ import top.app.market.ui.component.blur.BlurredBar
 import top.app.market.ui.component.blur.rememberBlurBackdrop
 import top.app.market.domain.model.market.AppCategory
 import top.app.market.ui.screen.CategoryTab
+import top.app.market.ui.screen.MuseScreen
 import top.app.market.ui.screen.SearchTab
 import top.app.market.ui.screen.SettingsTab
 import top.app.market.ui.screen.TodayTab
@@ -69,6 +71,8 @@ import top.app.market.ui.screen.UpdatesTab
 import top.app.market.ui.theme.LocalEnableFloatingBottomBar
 import top.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import top.app.market.ui.theme.LocalEnableNavigationBadge
+import top.app.market.ui.theme.MuseChatIcon
+import top.app.market.ui.theme.PlayTheme
 import top.app.market.ui.util.rememberIsWideScreen
 import top.app.market.viewmodel.InstallerSettingsViewModel
 import top.app.market.viewmodel.SearchViewModel
@@ -104,7 +108,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
 // 主页签集合按平台能力裁剪：桌面端（无法扫描已装应用 / 安装）不含「更新」。
-private enum class MainTab { Today, Games, Apps, Updates, Search, Settings }
+// Muse 与设置一样不经过 enabledTabs 开关，常驻底栏。
+private enum class MainTab { Today, Games, Apps, Updates, Search, Muse, Settings }
 
 @Composable
 fun MainPage(
@@ -132,6 +137,7 @@ fun MainPage(
             if ("apps" in enabledTabs) add(MainTab.Apps)
             if (appManagementSupported && "updates" in enabledTabs) add(MainTab.Updates)
             if ("search" in enabledTabs) add(MainTab.Search)
+            add(MainTab.Muse)
             add(MainTab.Settings)
         }.ifEmpty {
             listOf(MainTab.Today, MainTab.Settings)
@@ -265,6 +271,8 @@ fun MainPage(
                     focusRequestId = searchFocusRequestId,
                 )
 
+                MainTab.Muse -> MuseScreen(bottomPadding = bottomPadding)
+
                 MainTab.Settings -> SettingsTab(
                     updatesViewModel = updatesViewModel,
                     installerSettingsViewModel = installerSettingsViewModel,
@@ -285,7 +293,8 @@ fun MainPage(
     }
 
     if (isWideScreen) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
+        PlayTheme {
+            Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
             Row(Modifier.fillMaxSize()) {
                 if (preferencesInitialized) {
                     val railState = rememberNavigationRailState(
@@ -326,8 +335,10 @@ fun MainPage(
                     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                 )
             }
+            }
         }
     } else {
+        PlayTheme {
         val blurBackdrop = rememberBlurBackdrop()
         val blurActive = blurBackdrop != null
         val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
@@ -370,9 +381,10 @@ fun MainPage(
                         ) {
                             tabs.forEachIndexed { index, tab ->
                                 val label = stringResource(tab.labelRes)
+                                val isSelected = mainPagerState.selectedPage == index
                                 FloatingBottomBarItem(
                                     modifier = Modifier.defaultMinSize(minWidth = if (tabs.size > 4) 56.dp else 76.dp),
-                                    selected = mainPagerState.selectedPage == index,
+                                    selected = isSelected,
                                     onClick = { onTabClick(index, tab) },
                                 ) {
                                     val badge = navigationBadge(tab, updatesState.updates.size)
@@ -381,6 +393,12 @@ fun MainPage(
                                             modifier = Modifier.size(22.dp),
                                             imageVector = tab.icon,
                                             contentDescription = null,
+                                            // Play 风格：选中项图标变绿，未选中灰字。
+                                            tint = if (isSelected) {
+                                                MiuixTheme.colorScheme.primary
+                                            } else {
+                                                MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                            },
                                         )
                                     }
                                     if (badge != null) {
@@ -390,6 +408,11 @@ fun MainPage(
                                     }
                                     Text(
                                         text = label,
+                                        color = if (isSelected) {
+                                            MiuixTheme.colorScheme.primary
+                                        } else {
+                                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        },
                                         fontSize = 11.sp,
                                         lineHeight = 14.sp,
                                         fontWeight = FontWeight.Normal,
@@ -423,6 +446,7 @@ fun MainPage(
                 )
             }
         }
+        }
     }
 }
 
@@ -439,6 +463,7 @@ private val MainTab.icon
         MainTab.Apps -> MiuixIcons.Create
         MainTab.Updates -> MiuixIcons.Update
         MainTab.Search -> MiuixIcons.Search
+        MainTab.Muse -> MuseChatIcon
         MainTab.Settings -> MiuixIcons.Settings
     }
 
@@ -449,6 +474,7 @@ private val MainTab.labelRes
         MainTab.Apps -> Res.string.nav_apps
         MainTab.Updates -> Res.string.nav_updates
         MainTab.Search -> Res.string.nav_search
+        MainTab.Muse -> Res.string.nav_muse
         MainTab.Settings -> Res.string.nav_settings
     }
 

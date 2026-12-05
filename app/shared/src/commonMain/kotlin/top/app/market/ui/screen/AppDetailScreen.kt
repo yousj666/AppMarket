@@ -156,6 +156,8 @@ import top.app.market.ui.component.CollapsibleMarketScaffold
 import top.app.market.ui.component.LoadingBox
 import top.app.market.ui.component.PageVerticalPadding
 import top.app.market.ui.component.RelatedAppsCard
+import top.app.market.ui.component.SectionTitle
+import top.app.market.ui.theme.PlayTheme
 import top.app.market.ui.model.AppActionKind
 import top.app.market.ui.model.actionKind
 import top.app.market.ui.util.LocalStripAppNameSubtitle
@@ -180,15 +182,12 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.More
@@ -343,6 +342,8 @@ fun AppDetailScreen(
     var playingVideo by remember(appId) { mutableStateOf<AppVideo?>(null) }
     val videoCardBounds = remember { mutableStateMapOf<String, Rect>() }
 
+    // 详情页是独立路由，不在 MainPage 的 PlayTheme 内，自己包一层。
+    PlayTheme {
     SelectionContainer(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
             CollapsibleMarketScaffold(
@@ -513,6 +514,7 @@ fun AppDetailScreen(
             }
         }
     }
+    }
 }
 
 private enum class DetailPhase { Loading, Error, Content }
@@ -631,47 +633,45 @@ private fun AppDetailContent(
             DetailSection(
                 title = appInfoTitle,
             ) {
-                Card(
+                // Play 风格：白底扁平信息行，不用卡片。
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    cornerRadius = 16.dp,
-                    insideMargin = PaddingValues(16.dp),
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        InfoLine(packageNameLabel, current.app.packageName)
-                        InfoLine(versionLabel, current.app.versionName)
-                        if (current.updateTime > 0L) {
-                            val date = localDateOf(current.updateTime)
-                            InfoLine(
-                                updateTimeLabel,
-                                stringResource(
-                                    Res.string.date_full,
-                                    date.year,
-                                    date.month.number,
-                                    date.day
-                                ),
-                            )
-                        }
-                        if (current.registrationNum.isNotBlank()) {
-                            InfoLine(registrationLabel, current.registrationNum)
-                        }
-                        if (current.privacyUrl.isNotBlank()) {
-                            InfoLine(
-                                label = privacyLabel,
-                                value = tapToOpenText,
-                                valueColor = MiuixTheme.colorScheme.primary,
-                                onValueClick = { uriHandler.openUri(current.privacyUrl) },
-                            )
-                        }
-                        if (current.app.source == AppSource.WANDOUJIA) {
-                            InfoLine(
-                                label = historicalVersionsLabel,
-                                value = historicalVersionsSummary,
-                                valueColor = MiuixTheme.colorScheme.primary,
-                                onValueClick = { onOpenHistory(current.app) },
-                            )
-                        }
+                    InfoLine(packageNameLabel, current.app.packageName)
+                    InfoLine(versionLabel, current.app.versionName)
+                    if (current.updateTime > 0L) {
+                        val date = localDateOf(current.updateTime)
+                        InfoLine(
+                            updateTimeLabel,
+                            stringResource(
+                                Res.string.date_full,
+                                date.year,
+                                date.month.number,
+                                date.day
+                            ),
+                        )
+                    }
+                    if (current.registrationNum.isNotBlank()) {
+                        InfoLine(registrationLabel, current.registrationNum)
+                    }
+                    if (current.privacyUrl.isNotBlank()) {
+                        InfoLine(
+                            label = privacyLabel,
+                            value = tapToOpenText,
+                            valueColor = MiuixTheme.colorScheme.primary,
+                            onValueClick = { uriHandler.openUri(current.privacyUrl) },
+                        )
+                    }
+                    if (current.app.source == AppSource.WANDOUJIA) {
+                        InfoLine(
+                            label = historicalVersionsLabel,
+                            value = historicalVersionsSummary,
+                            valueColor = MiuixTheme.colorScheme.primary,
+                            onValueClick = { onOpenHistory(current.app) },
+                        )
                     }
                 }
             }
@@ -683,39 +683,37 @@ private fun AppDetailContent(
                 DetailSection(
                     title = commentsTitle,
                 ) {
-                    Card(
+                    // Play 风格：白底扁平评论区，不用卡片。
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        cornerRadius = 16.dp,
-                        insideMargin = PaddingValues(16.dp),
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Column {
-                                Text(
-                                    text = formatRating(current.app.ratingScore),
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    style = MiuixTheme.textStyles.title1.copy(lineHeight = 40.sp),
-                                )
-                                Text(
-                                    text = commentsLabel,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
-                                )
+                        Column {
+                            Text(
+                                text = formatRating(current.app.ratingScore),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                style = MiuixTheme.textStyles.title1.copy(lineHeight = 40.sp),
+                            )
+                            Text(
+                                text = commentsLabel,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            displayedComments.forEach { comment ->
+                                CommentContent(comment)
                             }
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                displayedComments.forEach { comment ->
-                                    CommentContent(comment)
-                                }
-                            }
-                            if (current.comments.size > 2) {
-                                Text(
-                                    text = viewMoreText,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    style = MiuixTheme.textStyles.main.copy(lineHeight = 22.sp),
-                                    modifier = Modifier.clickable { showCommentsSheet = true },
-                                )
-                            }
+                        }
+                        if (current.comments.size > 2) {
+                            Text(
+                                text = viewMoreText,
+                                color = MiuixTheme.colorScheme.primary,
+                                style = MiuixTheme.textStyles.main.copy(lineHeight = 22.sp),
+                                modifier = Modifier.clickable { showCommentsSheet = true },
+                            )
                         }
                     }
                 }
@@ -733,16 +731,14 @@ private fun AppDetailContent(
                 DetailSection(
                     title = sameDeveloperTitle,
                 ) {
-                    Box(Modifier.padding(horizontal = 12.dp)) {
-                        RelatedAppsCard(
-                            apps = sameDeveloper,
-                            onOpenApp = onOpenDetail,
-                            title = { app -> app.displayName.splitAppDisplayName(app.source).appName },
-                            summary = { app ->
-                                (if (stripNameSubtitle) "" else app.displayName.splitAppDisplayName(app.source).description)
-                                    .ifBlank { app.publisherName }
-                            },
-                            colors = CardDefaults.defaultColors(),
+                    RelatedAppsCard(
+                        apps = sameDeveloper,
+                        onOpenApp = onOpenDetail,
+                        title = { app -> app.displayName.splitAppDisplayName(app.source).appName },
+                        summary = { app ->
+                            (if (stripNameSubtitle) "" else app.displayName.splitAppDisplayName(app.source).description)
+                                .ifBlank { app.publisherName }
+                        },
                         ) { app ->
                             val reservation = app.isReservation()
                             val rowDownloadState = remember(app.packageName) {
@@ -760,7 +756,6 @@ private fun AppDetailContent(
                                 minHeight = 34.dp,
                             )
                         }
-                    }
                 }
             }
         }
@@ -965,9 +960,9 @@ private fun PreviewAndIntroductionSection(
     ) {
         if (showPromotions) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallTitle(
+                SectionTitle(
                     text = promotionsTitle,
-                    insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
+                    topPadding = 0.dp,
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -990,9 +985,9 @@ private fun PreviewAndIntroductionSection(
 
         if (current.videos.isNotEmpty() || current.screenshots.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallTitle(
+                SectionTitle(
                     text = screenshotsTitle,
-                    insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
+                    topPadding = 0.dp,
                 )
                 val readyPrefix = current.screenshots
                     .indexOfFirst { !screenshotRatios.containsKey(it.url) }
@@ -1045,9 +1040,9 @@ private fun PreviewAndIntroductionSection(
 
         if (introduction.isNotBlank()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallTitle(
+                SectionTitle(
                     text = stringResource(Res.string.introduction),
-                    insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
+                    topPadding = 0.dp,
                 )
                 IntroductionSummary(
                     text = introduction,
@@ -1303,52 +1298,51 @@ private fun IntroductionSummary(
     var hasVisualOverflow by remember(text) { mutableStateOf(false) }
     val showMore = !expanded && hasVisualOverflow
     val descriptionStyle = MiuixTheme.textStyles.paragraph.copy(lineHeight = 22.sp)
+    // Play 风格：白底扁平简介，不用卡片；渐隐用 surface 底色。
+    val surface = MiuixTheme.colorScheme.surface
     Box(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 16.dp)
             .fillMaxWidth(),
     ) {
-        Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-            val surface = MiuixTheme.colorScheme.surfaceContainer
-            Box(Modifier.fillMaxWidth()) {
-                Text(
-                    text = text,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    style = descriptionStyle,
-                    maxLines = if (expanded) Int.MAX_VALUE else 3,
-                    overflow = TextOverflow.Clip,
-                    onTextLayout = { result ->
-                        if (!expanded) hasVisualOverflow = result.hasVisualOverflow
-                    },
-                )
-                if (showMore) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .height(IntrinsicSize.Min)
-                            .clickable { expanded = true },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .width(58.dp)
-                                .fillMaxHeight()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        0f to Color.Transparent,
-                                        1f to surface,
-                                    ),
+        Box(Modifier.fillMaxWidth()) {
+            Text(
+                text = text,
+                modifier = Modifier.fillMaxWidth(),
+                color = MiuixTheme.colorScheme.onSurface,
+                style = descriptionStyle,
+                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                overflow = TextOverflow.Clip,
+                onTextLayout = { result ->
+                    if (!expanded) hasVisualOverflow = result.hasVisualOverflow
+                },
+            )
+            if (showMore) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .height(IntrinsicSize.Min)
+                        .clickable { expanded = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .width(58.dp)
+                            .fillMaxHeight()
+                            .background(
+                                Brush.horizontalGradient(
+                                    0f to Color.Transparent,
+                                    1f to surface,
                                 ),
-                        )
-                        Text(
-                            text = stringResource(Res.string.view_more),
-                            modifier = Modifier.background(surface),
-                            color = MiuixTheme.colorScheme.primary,
-                            style = descriptionStyle,
-                            maxLines = 1,
-                        )
-                    }
+                            ),
+                    )
+                    Text(
+                        text = stringResource(Res.string.view_more),
+                        modifier = Modifier.background(surface),
+                        color = MiuixTheme.colorScheme.primary,
+                        style = descriptionStyle,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -1366,9 +1360,9 @@ private fun DetailSection(
     ) {
         // Zero vertical inside margin: the list's 20.dp item spacing and this column's 8.dp gap
         // own the vertical rhythm, matching the app-wide SectionTitle look.
-        SmallTitle(
+        SectionTitle(
             text = title,
-            insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
+            topPadding = 0.dp,
         )
         content()
     }
@@ -1393,74 +1387,75 @@ private fun AppDetailHeading(
     onClearDownload: () -> Unit,
     onSaveImage: (String, String) -> Unit,
 ) {
-    Row(
+    // Play 风格头部：72dp 图标 + 名字 + 绿色开发者名，下方通栏安装按钮 + ⋮ 菜单。
+    Column(
         modifier = Modifier
             .padding(top = 12.dp)
-            .padding(horizontal = 12.dp)
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        SaveableImageBox(
-            url = detail.app.icon,
-            fileName = "${detail.app.packageName}_icon",
-            onSaveImage = onSaveImage,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AppIcon(
+            SaveableImageBox(
                 url = detail.app.icon,
-                contentDescription = appDisplayName(detail.app.displayName, detail.app.source),
-                size = 96.dp,
-            )
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start,
-        ) {
-            Column {
+                fileName = "${detail.app.packageName}_icon",
+                onSaveImage = onSaveImage,
+            ) {
+                AppIcon(
+                    url = detail.app.icon,
+                    contentDescription = appDisplayName(detail.app.displayName, detail.app.source),
+                    size = 72.dp,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = appDisplayName(detail.app.displayName, detail.app.source),
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     color = MiuixTheme.colorScheme.onSurface,
-                    style = MiuixTheme.textStyles.title2.copy(lineHeight = 30.sp),
+                    style = MiuixTheme.textStyles.title2.copy(lineHeight = 28.sp),
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )
                 Text(
                     text = detail.app.publisherName.ifBlank { detail.app.packageName },
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    color = MiuixTheme.colorScheme.primary,
                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
                     maxLines = 1,
                 )
             }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DetailActionButton(
-                    packageName = detail.app.packageName,
-                    actionText = actionText,
-                    actionKind = actionKind,
-                    downloadStateProvider = downloadStateProvider,
-                    enabled = actionKind == AppActionKind.OPEN || !detail.app.isDownloadBlocked(),
-                    onAction = onAction,
-                    onResumeDownload = onResumeDownload,
-                    onInstallDownloaded = onInstallDownloaded,
-                    onCancel = onCancel,
-                    minHeight = 32.dp,
-                )
-                DetailMoreMenu(
-                    canOpenOtherAppStore = canOpenOtherAppStore,
-                    canRedownload = canRedownload,
-                    canCancelDownload = canCancelDownload,
-                    onShare = onShare,
-                    onOpenOtherAppStore = onOpenOtherAppStore,
-                    onRedownload = onRedownload,
-                    onClearDownload = onClearDownload,
-                )
-            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DetailActionButton(
+                packageName = detail.app.packageName,
+                actionText = actionText,
+                actionKind = actionKind,
+                downloadStateProvider = downloadStateProvider,
+                enabled = actionKind == AppActionKind.OPEN || !detail.app.isDownloadBlocked(),
+                onAction = onAction,
+                onResumeDownload = onResumeDownload,
+                onInstallDownloaded = onInstallDownloaded,
+                onCancel = onCancel,
+                minHeight = 40.dp,
+                modifier = Modifier.weight(1f),
+            )
+            DetailMoreMenu(
+                canOpenOtherAppStore = canOpenOtherAppStore,
+                canRedownload = canRedownload,
+                canCancelDownload = canCancelDownload,
+                onShare = onShare,
+                onOpenOtherAppStore = onOpenOtherAppStore,
+                onRedownload = onRedownload,
+                onClearDownload = onClearDownload,
+            )
         }
     }
 }
@@ -1578,7 +1573,11 @@ private fun DetailActionButton(
             onClick = onAction,
             enabled = enabled && actionKind != AppActionKind.RESERVE,
             colors = if (actionKind == AppActionKind.OPEN || actionKind == AppActionKind.RESERVE) {
-                ButtonDefaults.buttonColors()
+                // 已安装/预约：浅灰底 + 绿字，白底上可见。
+                ButtonDefaults.buttonColors(
+                    color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                    contentColor = MiuixTheme.colorScheme.primary,
+                )
             } else {
                 ButtonDefaults.buttonColorsPrimary()
             },

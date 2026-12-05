@@ -292,14 +292,21 @@ fun AppActionButton(
     }
     val click: () -> Unit =
         if (downloadState?.isComplete == true) ({ onInstallDownloaded(packageName) }) else onAction
-    // "Open" (already installed) keeps the neutral look; actionable states use the tinted-primary style.
+    // "Open"（已安装）：Play 风格是浅灰底 + 绿字，避免白底白钮看不见；其余动作用纯绿主按钮。
     val neutral = downloadState == null && actionKind == AppActionKind.OPEN
     AppCompactButton(
         text = buttonText,
         onClick = click,
         enabled = enabled,
         modifier = modifier,
-        colors = if (neutral) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColorsPrimary(),
+        colors = if (neutral) {
+            ButtonDefaults.buttonColors(
+                color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MiuixTheme.colorScheme.primary,
+            )
+        } else {
+            ButtonDefaults.buttonColorsPrimary()
+        },
         minHeight = minHeight,
         insideMargin = insideMargin,
     )

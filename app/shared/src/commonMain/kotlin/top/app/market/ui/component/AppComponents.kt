@@ -69,8 +69,6 @@ import top.app.market.ui.util.formatSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.DropdownImpl
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
@@ -190,27 +188,20 @@ fun RelatedAppsCard(
     onOpenApp: (MarketAppInfo) -> Unit,
     title: (MarketAppInfo) -> String = { app -> app.displayName },
     summary: (MarketAppInfo) -> String,
-    colors: CardColors = CardColors(
-        MiuixTheme.colorScheme.surface,
-        MiuixTheme.colorScheme.onSurface
-    ),
     action: @Composable (MarketAppInfo) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
-        colors = colors,
-        insideMargin = PaddingValues(0.dp),
-    ) {
-        Column {
-            apps.forEach { app ->
-                RelatedAppRow(
-                    app = app,
-                    title = title(app),
-                    summary = summary(app),
-                    onOpenApp = { onOpenApp(app) },
-                    action = { action(app) },
-                )
+    // Play 风格：白底扁平行 + 分割线，不用卡片。
+    Column(modifier = Modifier.fillMaxWidth()) {
+        apps.forEachIndexed { index, app ->
+            RelatedAppRow(
+                app = app,
+                title = title(app),
+                summary = summary(app),
+                onOpenApp = { onOpenApp(app) },
+                action = { action(app) },
+            )
+            if (index < apps.lastIndex) {
+                PlayDivider(modifier = Modifier.padding(start = 72.dp))
             }
         }
     }
@@ -442,15 +433,20 @@ fun AppRow(
             content()
         }
     } else {
-        Card(
-            modifier = modifier.fillMaxWidth(),
-            onClick = onOpenDetail,
-            onLongPress = onRowLongPress,
-            showIndication = true,
-            holdDownState = showMenu.value,
-            insideMargin = PaddingValues(all = 13.dp),
-        ) {
-            content()
+        // Play 风格：白底扁平行 + 底部发丝线，不用卡片。
+        Column(modifier = modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = onOpenDetail,
+                        onLongClick = onRowLongPress,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                content()
+            }
+            PlayDivider(modifier = Modifier.padding(start = 32.dp + 55 * spSize))
         }
     }
 }

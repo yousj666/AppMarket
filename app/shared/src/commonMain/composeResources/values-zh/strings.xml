@@ -6,6 +6,7 @@
     <string name="nav_apps">应用</string>
     <string name="nav_updates">更新</string>
     <string name="nav_search">搜索</string>
+    <string name="nav_muse">Muse</string>
     <string name="nav_settings">设置</string>
 
     <!-- Common -->

@@ -7,10 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +17,23 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -37,20 +48,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -60,40 +71,33 @@ import top.app.market.domain.model.market.MarketAppInfo
 import top.app.market.resources.Res
 import top.app.market.resources.cancel
 import top.app.market.resources.clear_history
-import top.app.market.resources.nav_search
 import top.app.market.resources.no_results
 import top.app.market.resources.open
 import top.app.market.resources.reserve
 import top.app.market.resources.search_hint
 import top.app.market.resources.search_history
 import top.app.market.resources.update
-import top.app.market.ui.component.AdaptiveTopAppBar
 import top.app.market.ui.component.AppRow
 import top.app.market.ui.component.LoadingBox
 import top.app.market.ui.component.PageVerticalPadding
-import top.app.market.ui.component.blur.BlurredBar
-import top.app.market.ui.component.blur.rememberBlurBackdrop
 import top.app.market.ui.model.AppActionKind
 import top.app.market.ui.util.installActionText
-import top.app.market.ui.util.rememberIsWideScreen
 import top.app.market.viewmodel.SearchUiState
 import top.app.market.viewmodel.SearchViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
+import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -125,15 +129,7 @@ fun SearchTab(
     }
 
     val scrollBehavior = MiuixScrollBehavior()
-    val isWideScreen = rememberIsWideScreen()
-    // 大标题折叠时把搜索框上方 12dp 收到 0；宽屏顶栏不折叠，恒为 0
-    val collapsingTopPadding = Modifier.collapsingTopPadding(
-        max = if (isWideScreen) 0.dp else 12.dp,
-        fraction = { scrollBehavior.state.collapsedFraction },
-    )
-    var searchExpanded by remember { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isFocused by interactionSource.collectIsFocusedAsState()
+    var isFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -142,19 +138,13 @@ fun SearchTab(
     LaunchedEffect(focusRequestId) {
         if (isCurrentPage && focusRequestId != handledFocusRequestId) {
             handledFocusRequestId = focusRequestId
-            searchExpanded = true
-            // Let InputField apply its expanded state before requesting focus. This is required by
-            // its Android 8 focus workaround, which temporarily disables the collapsed text field.
-            withFrameNanos { }
             focusRequester.requestFocus()
             keyboardController?.show()
         }
     }
 
     // A search is "active" when the field is actually focused or a keyword is present (e.g. searched
-    // via a history chip, which does not focus the field). Using the real focus state (not the
-    // sticky `searchExpanded`, which only flips true on focus gain) keeps the cancel button and the
-    // Back gating from sticking after focus is lost.
+    // via a history chip, which does not focus the field).
     val searchActive = isFocused || state.keyword.isNotEmpty()
     val dismissSearchInput: () -> Unit = {
         focusManager.clearFocus()
@@ -162,7 +152,6 @@ fun SearchTab(
     }
     val cancelSearch: () -> Unit = {
         viewModel.clearSearch()
-        searchExpanded = false
         dismissSearchInput()
     }
 
@@ -175,61 +164,23 @@ fun SearchTab(
         onBackCompleted = cancelSearch,
     )
 
-    val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
-
     Scaffold(
         topBar = {
-            BlurredBar(backdrop = backdrop, blurActive = blurActive) {
-                AdaptiveTopAppBar(
-                    title = stringResource(Res.string.nav_search),
-                    color = barColor,
-                    scrollBehavior = scrollBehavior,
-                    bottomContent = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            InputField(
-                                query = state.keyword,
-                                onQueryChange = viewModel::setKeyword,
-                                onSearch = {
-                                    viewModel.runSearch()
-                                    dismissSearchInput()
-                                },
-                                expanded = searchExpanded,
-                                onExpandedChange = { searchExpanded = it },
-                                label = stringResource(Res.string.search_hint),
-                                interactionSource = interactionSource,
-                                modifier = Modifier
-                                    .focusRequester(focusRequester)
-                                    .weight(1f)
-                                    .padding(horizontal = 12.dp)
-                                    .padding(bottom = 6.dp).then(collapsingTopPadding),
-                            )
-                            AnimatedVisibility(
-                                visible = searchActive,
-                                enter = expandHorizontally() + fadeIn(),
-                                exit = shrinkHorizontally() + fadeOut(),
-                            ) {
-                                Text(
-                                    text = stringResource(Res.string.cancel),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .padding(start = 4.dp, end = 16.dp)
-                                        .padding(bottom = 6.dp).then(collapsingTopPadding)
-                                        .clickable(interactionSource = null, indication = null, onClick = cancelSearch),
-                                )
-                            }
-                        }
-                    },
-                )
-            }
+            PlaySearchTopBar(
+                keyword = state.keyword,
+                onKeywordChange = viewModel::setKeyword,
+                onSearch = {
+                    viewModel.runSearch()
+                    dismissSearchInput()
+                },
+                onClearSearch = { viewModel.clearSearch() },
+                searchActive = searchActive,
+                onCancel = cancelSearch,
+                focusRequester = focusRequester,
+                onFocusChanged = { focused -> isFocused = focused },
+            )
         },
     ) { innerPadding ->
-        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         val contentPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,
@@ -239,9 +190,7 @@ fun SearchTab(
         Box(Modifier.fillMaxHeight()) {
             Crossfade(
                 targetState = state.loading && state.results.isEmpty(),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(backdropModifier),
+                modifier = Modifier.fillMaxSize(),
                 label = "search",
             ) { fullScreenLoading ->
                 if (fullScreenLoading) {
@@ -266,13 +215,105 @@ fun SearchTab(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
-/** 顶部留白按 [fraction] 从 [max] 收到 0，在布局阶段求值，组合不订阅折叠进度。 */
-private fun Modifier.collapsingTopPadding(max: Dp, fraction: () -> Float): Modifier = layout { measurable, constraints ->
-    val extra = (max.toPx() * (1f - fraction())).roundToInt().coerceAtLeast(0)
-    val placeable = measurable.measure(constraints.offset(vertical = -extra))
-    layout(placeable.width, placeable.height + extra) {
-        placeable.place(0, extra)
+/**
+ * Play 风格顶部搜索栏：白底固定栏 + 浅灰圆角搜索框（搜索图标 + 输入框 + 清除 ×），
+ * 右侧有激活态才出现的「取消」。不折叠、不放大标题，输入框常驻展开。
+ */
+@Composable
+private fun PlaySearchTopBar(
+    keyword: String,
+    onKeywordChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onClearSearch: () -> Unit,
+    searchActive: Boolean,
+    onCancel: () -> Unit,
+    focusRequester: FocusRequester,
+    onFocusChanged: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(44.dp)
+                .squircleSurface(
+                    color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                    cornerRadius = 22.dp,
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Search,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(
+                value = keyword,
+                onValueChange = onKeywordChange,
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { onFocusChanged(it.isFocused) },
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontSize = 16.sp,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onSearch() }),
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (keyword.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.search_hint),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                fontSize = 16.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+            if (keyword.isNotEmpty()) {
+                Icon(
+                    imageVector = MiuixIcons.Close,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClick = onClearSearch,
+                        )
+                        .size(20.dp),
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = searchActive,
+            enter = expandHorizontally() + fadeIn(),
+            exit = shrinkHorizontally() + fadeOut(),
+        ) {
+            Text(
+                text = stringResource(Res.string.cancel),
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .clickable(interactionSource = null, indication = null, onClick = onCancel),
+            )
+        }
     }
 }
 
@@ -299,7 +340,7 @@ private fun SearchResultsList(
             .scrollEndHaptic()
             .overScrollVertical()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
         contentPadding = contentPadding,
     ) {
         // Compact spinner only for a re-search (results present) — a fresh search uses the centered

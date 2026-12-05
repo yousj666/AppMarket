@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -68,9 +69,11 @@ import androidx.compose.ui.util.lerp
 import top.app.market.ui.component.animation.DampedDragAnimation
 import top.app.market.ui.component.animation.InteractiveHighlight
 import top.app.market.ui.component.liquid.InnerShadow
+import top.app.market.ui.component.liquid.LiquidGlassMode
 import top.app.market.ui.component.liquid.innerShadow
 import top.app.market.ui.component.liquid.lens
 import top.app.market.ui.component.liquid.rememberCombinedBackdrop
+import top.app.market.ui.component.liquid.rememberLiquidGlassMode
 import top.app.market.ui.component.liquid.vibrancy
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
@@ -243,6 +246,10 @@ private fun FloatingBottomBarImpl(
     val tabContentColor = MiuixTheme.colorScheme.onSurface
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
     val containerColor = if (isBlurEnabled) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
+    // 液态玻璃来源：系统原生着色器管线优先，无着色器时用纯 Compose 半透明回退。
+    val glassMode = rememberLiquidGlassMode(isBlurEnabled)
+    val glassFallbackColor =
+        if (isDark) Color.Black.copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -352,8 +359,9 @@ private fun FloatingBottomBarImpl(
                     ),
                 )
                 .then(
-                    if (isBlurEnabled) {
-                        Modifier.drawBackdrop(
+                    when (glassMode) {
+                        // 系统原生：GPU 实时模糊 + 折射 + 高光（原有链路不动）。
+                        LiquidGlassMode.Native -> Modifier.drawBackdrop(
                             backdrop = backdrop,
                             shape = { pillShape },
                             effects = {
@@ -371,12 +379,26 @@ private fun FloatingBottomBarImpl(
                             },
                             onDrawSurface = { drawRect(containerColor) },
                         )
-                    } else {
-                        Modifier.background(containerColor, pillShape)
+                        // 自研回退：无着色器时不留白底生硬条，半透明 + 高光描边 + 内阴影模拟玻璃。
+                        LiquidGlassMode.Custom -> Modifier
+                            .background(glassFallbackColor, pillShape)
+                            .border(
+                                1.dp,
+                                Color.White.copy(alpha = if (isDark) 0.15f else 0.6f),
+                                pillShape,
+                            )
+                            .innerShadow(shape = pillShape) {
+                                InnerShadow(
+                                    radius = 12.dp,
+                                    color = Color.Black.copy(alpha = 0.08f),
+                                    alpha = 1f,
+                                )
+                            }
+                        LiquidGlassMode.Opaque -> Modifier.background(containerColor, pillShape)
                     },
                 )
                 .then(
-                    if (isBlurEnabled) {
+                    if (glassMode != LiquidGlassMode.Opaque) {
                         interactiveHighlight.modifier.then(interactiveHighlight.gestureModifier)
                     } else {
                         Modifier
@@ -390,7 +412,8 @@ private fun FloatingBottomBarImpl(
             CompositionLocalProvider(LocalContentColor provides tabContentColor) { content() }
         }
 
-        if (isBlurEnabled) {
+        // 折射用的隐藏内容层只在系统原生管线下有意义；自研回退不需要它。
+        if (glassMode == LiquidGlassMode.Native) {
             CompositionLocalProvider(
                 LocalFloatingBottomBarTabScale provides { lerp(1f, 1.2f, dampedDragAnimation.pressProgress) },
                 LocalContentColor provides accentColor,
@@ -422,7 +445,7 @@ private fun FloatingBottomBarImpl(
 
         if (tabWidthPx > 0f) {
             val tabWidth = with(density) { tabWidthPx.toDp() }
-            if (isBlurEnabled) {
+            if (glassMode == LiquidGlassMode.Native) {
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
@@ -478,7 +501,14 @@ private fun FloatingBottomBarImpl(
                             translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
                         }
                         .clip(pillShape)
-                        .background(accentColor.copy(alpha = 0.15f), pillShape)
+                        .background(
+                            if (glassMode == LiquidGlassMode.Custom) {
+                                Color.Black.copy(alpha = 0.08f)
+                            } else {
+                                accentColor.copy(alpha = 0.15f)
+                            },
+                            pillShape,
+                        )
                         .height(56.dp)
                         .width(tabWidth),
                     contentAlignment = Alignment.CenterStart,

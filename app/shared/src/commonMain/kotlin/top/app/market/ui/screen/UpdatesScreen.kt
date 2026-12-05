@@ -72,10 +72,10 @@ import top.app.market.resources.version_transition_label
 import top.app.market.ui.component.AppActionButton
 import top.app.market.ui.component.AppButton
 import top.app.market.ui.component.AppIcon
-import top.app.market.ui.component.CardSegmentContainer
 import top.app.market.ui.component.LoadingBox
-import top.app.market.ui.component.MainTabScaffold
 import top.app.market.ui.component.PageVerticalPadding
+import top.app.market.ui.component.PlayDivider
+import top.app.market.ui.component.PlayTabScaffold
 import top.app.market.ui.model.AppActionKind
 import top.app.market.ui.util.appDisplayName
 import top.app.market.ui.util.formatSize
@@ -83,7 +83,6 @@ import top.app.market.viewmodel.UpdatesViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -103,7 +102,7 @@ fun UpdatesTab(
     val downloadStates = viewModel.downloadStates.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
 
-    MainTabScaffold(
+    PlayTabScaffold(
         title = stringResource(Res.string.nav_updates)
     ) { topPadding, backdropModifier, scrollBehavior ->
         val listPadding = PaddingValues(
@@ -187,14 +186,12 @@ private fun UpdatesCardList(
         contentPadding = listPadding,
     ) {
         item(key = "summary") {
-            Card(
-                modifier = Modifier
-                    .padding(bottom = 20.dp)
-                    .fillMaxWidth(),
-                insideMargin = PaddingValues(16.dp),
-            ) {
+            // Play 风格：白底扁平汇总行 + 底部发丝线，不用卡片。
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -222,6 +219,7 @@ private fun UpdatesCardList(
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     )
                 }
+                PlayDivider()
             }
         }
         itemsIndexed(updates, key = { _, app -> app.packageName }) { index, app ->
@@ -229,11 +227,10 @@ private fun UpdatesCardList(
             val downloadState by remember(packageName) {
                 derivedStateOf { downloadStates.value[packageName] }
             }
-            CardSegmentContainer(
-                isFirst = index == 0,
-                isLast = index == updates.lastIndex,
-                modifier = Modifier.animateItem(placementSpec = null),
-                horizontalPadding = 0.dp,
+            Column(
+                modifier = Modifier
+                    .animateItem(placementSpec = null)
+                    .fillMaxWidth(),
             ) {
                 UpdateItemRow(
                     app = app,
@@ -246,6 +243,9 @@ private fun UpdatesCardList(
                     onIgnorePermanent = { viewModel.ignorePermanently(app) },
                     actionText = updateActionText,
                 )
+                if (index < updates.lastIndex) {
+                    PlayDivider(modifier = Modifier.padding(start = 72.dp))
+                }
             }
         }
     }

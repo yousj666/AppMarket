@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,6 +44,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -67,10 +70,9 @@ import top.app.market.resources.view
 import top.app.market.ui.component.AppAsyncImage
 import top.app.market.ui.component.AppButton
 import top.app.market.ui.component.AppIcon
-import top.app.market.ui.component.HidingMainTabScaffold
 import top.app.market.ui.component.LoadingBox
 import top.app.market.ui.component.PageVerticalPadding
-import top.app.market.ui.theme.LocalEnableFloatingBottomBar
+import top.app.market.ui.component.PlayTabScaffold
 import top.app.market.ui.util.appDisplayName
 import top.app.market.ui.util.todayAwardLabel
 import top.app.market.ui.util.todayAppSummary
@@ -106,7 +108,6 @@ fun TodayTab(
     val pendingUpdates =
         if (updateState != null && !updateState.loading) updateState.updates else emptyList()
     val showUpdatesCard = pendingUpdates.isNotEmpty()
-    val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
 
     LaunchedEffect(showUpdatesCard) {
         if (listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) {
@@ -131,13 +132,8 @@ fun TodayTab(
             .collect { shouldLoadMore -> if (shouldLoadMore) viewModel.loadMore() }
     }
 
-    HidingMainTabScaffold(
+    PlayTabScaffold(
         title = stringResource(Res.string.nav_today),
-        bottomTransitionHeight = if (enableFloatingBottomBar) {
-            bottomPadding + PageVerticalPadding
-        } else {
-            0.dp
-        },
     ) { topPadding, backdropModifier, scrollBehavior ->
         val initialLoading = state.feedLoading && state.feed.items.isEmpty()
         Crossfade(
@@ -270,10 +266,13 @@ private fun PendingUpdatesCard(
         val fitsOneRow = updates.size <= rowCapacity
         val singleRowLayout = updates.size <= rowCapacity * 2
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = PaperCardRadius,
-            insideMargin = PaddingValues(0.dp),
+        // Play 风格：白底 + 细描边，不用 Miuix 卡片。
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(PaperCardRadius))
+                .background(MiuixTheme.colorScheme.surface)
+                .border(1.dp, MiuixTheme.colorScheme.dividerLine, RoundedCornerShape(PaperCardRadius)),
         ) {
             Column(Modifier.fillMaxWidth()) {
                 Row(

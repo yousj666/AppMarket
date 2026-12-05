@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.fastRoundToInt
 import top.app.market.resources.Res
@@ -66,7 +67,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -470,6 +470,85 @@ fun MainTabScaffold(
     }
 }
 
+/**
+ * Play 风格的标签页脚手架：顶部是固定白底小标题栏（不折叠、不放大标题），
+ * 内容直接贴在标题栏下方。与 [MainTabScaffold] 同样的 content 签名，
+ * 供首页/分类/更新等 Play 风格主流程页使用；设置等次要页继续用旧脚手架。
+ */
+@Composable
+fun PlayTabScaffold(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (topPadding: Dp, backdropModifier: Modifier, scrollBehavior: ScrollBehavior) -> Unit,
+) {
+    val scrollBehavior = MiuixScrollBehavior()
+    val backdrop = rememberBlurBackdrop()
+    Scaffold(
+        topBar = {
+            PlayTopBar(title = title, onBack = onBack, actions = actions)
+        },
+    ) { innerPadding ->
+        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
+        content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
+    }
+}
+
+/** Play 风格顶栏：白底、左对齐 20sp 半粗标题、无折叠；[onBack] 非空时前面带返回键。 */
+@Composable
+private fun PlayTopBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surface)
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            val layoutDirection = LocalLayoutDirection.current
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = MiuixIcons.Back,
+                    contentDescription = stringResource(Res.string.back),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
+                    },
+                )
+            }
+        }
+        Text(
+            text = title,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            actions()
+        }
+    }
+}
+
+/** Play 风格的细分割线：1dp 发丝线，行首缩进由调用方用 padding 控制。 */
+@Composable
+fun PlayDivider(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(MiuixTheme.colorScheme.dividerLine),
+    )
+}
+
 /** Feed top bar: collapsing large title, no compact title. Collapsed overlay is a progressive blur when RuntimeShader is available, otherwise the status-bar dim gradient. */
 @Composable
 fun HidingMainTabScaffold(
@@ -586,14 +665,9 @@ fun Modifier.deferredTopPadding(top: () -> Dp): Modifier = layout { measurable, 
 val PageVerticalPadding = 12.dp
 
 /**
- * Section header used across every screen. Wraps Miuix [SmallTitle] with a single, uniform
- * [insideMargin] so the top gap above every section title is identical app-wide regardless of what
- * precedes it — 20.dp, slightly larger than [PageVerticalPadding] to set groups apart. To keep
- * that gap uniform, the element directly above a [SectionTitle] must not add its own bottom
- * margin — the title alone owns the spacing (28.dp horizontal keeps the text aligned with
- * card-row content, which sits at 12.dp card margin + 16.dp inner inset). A title that sits
- * directly under the top bar should pass [topPadding] = 0.dp — there the page's
- * [PageVerticalPadding] content inset alone provides the gap.
+ * Play 风格的分组标题：16sp 半粗黑字，左对齐到内容边（16dp）。
+ * 与旧版 SmallTitle 的 28dp 起始缩进不同；topPadding 的约定不变——
+ * 直接贴在顶栏下的标题传 0.dp，其余默认 20.dp。
  */
 @Composable
 fun SectionTitle(
@@ -601,9 +675,13 @@ fun SectionTitle(
     modifier: Modifier = Modifier,
     topPadding: Dp = 20.dp,
 ) {
-    SmallTitle(
+    Text(
         text = text,
-        modifier = modifier,
-        insideMargin = PaddingValues(start = 28.dp, top = topPadding, end = 28.dp, bottom = 8.dp),
+        color = MiuixTheme.colorScheme.onSurface,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.padding(start = 16.dp, top = topPadding, end = 16.dp, bottom = 8.dp),
     )
 }

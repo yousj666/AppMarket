@@ -59,8 +59,8 @@ import top.app.market.resources.retry
 import top.app.market.resources.update
 import top.app.market.ui.component.AppRow
 import top.app.market.ui.component.LoadingBox
-import top.app.market.ui.component.MainTabScaffold
 import top.app.market.ui.component.PageVerticalPadding
+import top.app.market.ui.component.PlayTabScaffold
 import top.app.market.ui.model.AppActionKind
 import top.app.market.ui.util.installActionText
 import top.app.market.viewmodel.CategoryViewModel
@@ -121,7 +121,7 @@ fun CategoryTab(
     val retryText = stringResource(Res.string.retry)
     val title = stringResource(if (category == AppCategory.GAMES) Res.string.nav_games else Res.string.nav_apps)
 
-    MainTabScaffold(title = title) { topPadding, backdropModifier, scrollBehavior ->
+    PlayTabScaffold(title = title) { topPadding, backdropModifier, scrollBehavior ->
         val contentPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,
@@ -149,7 +149,7 @@ fun CategoryTab(
                             .scrollEndHaptic()
                             .overScrollVertical()
                             .nestedScroll(scrollBehavior.nestedScrollConnection),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                         contentPadding = contentPadding,
                     ) {
                         // 子分类取自小米分类体系；华为只有单一应用榜
@@ -160,6 +160,7 @@ fun CategoryTab(
                                     selected = selection.appSubCategory,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectSubCategory,
+                                    modifier = Modifier.padding(bottom = 8.dp),
                                 )
                             }
                         }
@@ -172,6 +173,7 @@ fun CategoryTab(
                                 selected = optionList.firstOrNull { it.id == selectedId } ?: optionList.first(),
                                 label = { it.name },
                                 onSelect = { viewModel.selectOption(category, it.id) },
+                                modifier = Modifier.padding(bottom = 8.dp),
                             )
                         }
                     }
@@ -182,6 +184,7 @@ fun CategoryTab(
                                     selected = selection.gameRanking,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectGameRanking,
+                                    modifier = Modifier.padding(bottom = 8.dp),
                                 )
                             }
                         }
@@ -192,6 +195,7 @@ fun CategoryTab(
                                     selected = selection.gameSubCategory,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectGameSubCategory,
+                                    modifier = Modifier.padding(bottom = 8.dp),
                                 )
                             }
                         }
@@ -276,7 +280,8 @@ private fun <T> SelectionChips(
                 color = if (isSelected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .squircleSurface(
-                        color = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer,
+                        // Play 风格：选中绿底白字，未选中浅灰底黑字。
+                        color = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainerHighest,
                         cornerRadius = 14.dp,
                     )
                     .clickable { onSelect(item) }

@@ -10,6 +10,16 @@ import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
  * 是运行时着色器（AGSL RuntimeShader）是否可用：Android 13+ 与 HyperOS 的 GPU 模糊
  * 管线走这条路，Miuix 的 layerBackdrop / drawBackdrop 就是基于它实现的系统级模糊。
  * 所以检测逻辑是：着色器可用 → 用系统原生模糊管线；不可用 → 自研纯 Compose 回退。
+ *
+ * 逐分支审计（真机不可见的根因见下）：
+ * - Native：drawBackdrop 实时模糊 + 折射 + 高光。之前模糊半径只有 4dp、底色是 0.4 白，
+ *   白底白字内容上约等于透明；现模糊 24dp、底色改成 0.62→0.48 纵向渐变，并叠加与着色器
+ *   无关的全周描边（顶部高光）与 16dp 阴影。即使着色器管线在 HyperOS 上静默失效
+ *   （模糊/折射/高光全没画出来），底色渐变 + 描边 + 阴影仍在，底栏绝不透明。
+ * - Custom（无着色器）：纯 Compose 半透明底 + 内阴影。之前 0.82 近不透明、像一条实色
+ *   底栏；现浅色 0.62 / 深色 0.68，配全周描边与内阴影，仍能透出底下内容的轮廓。
+ * - Opaque（用户关模糊）：不透明底，有意如此；不透明本身就不会“看不见”。
+ * 另见 FloatingBottomBar：三种模式共用的描边与阴影不经过着色器，是最后的可见性兜底。
  */
 enum class LiquidGlassMode {
     /** 系统原生：Miuix 运行时着色器模糊管线（GPU 实时模糊 + 折射 + 高光）。 */

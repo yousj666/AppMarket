@@ -63,7 +63,7 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: appmarket-android
+          name: yousjmarket-android
           path: ${{ env.APK_FILE }}
           if-no-files-found: error
 

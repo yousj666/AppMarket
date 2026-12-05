@@ -49,7 +49,7 @@ fun main() {
                 runCatching { koinApplication.koin.get<CoroutineScope>().cancel() }
                 exitApplication()
             },
-            title = "AppMarket",
+            title = "Yousj Market",
             icon = windowIcon,
         ) {
             App()

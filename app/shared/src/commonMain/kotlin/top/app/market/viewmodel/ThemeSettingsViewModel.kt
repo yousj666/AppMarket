@@ -17,9 +17,9 @@ import kotlinx.coroutines.launch
 
 @Immutable
 data class ThemeSettingsUiState(
-    val enableBlur: Boolean = false,
-    val enableFloatingBottomBar: Boolean = false,
-    val enableFloatingBottomBarBlur: Boolean = false,
+    val enableBlur: Boolean = true,
+    val enableFloatingBottomBar: Boolean = true,
+    val enableFloatingBottomBarBlur: Boolean = true,
     val enableNavigationBadge: Boolean = true,
     val enablePredictiveBack: Boolean = false,
     val pageScale: Float = 1f,

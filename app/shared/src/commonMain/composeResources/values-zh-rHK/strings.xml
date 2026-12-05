@@ -251,7 +251,7 @@
     <string name="installer_attribution_custom">自訂 Package 名</string>
     <string name="installer_attribution_custom_summary">用自訂嘅 Package 名（%1$s）</string>
     <string name="installer_attribution_none">唔偽裝</string>
-    <string name="installer_attribution_none_summary">用返 AppMarket 自己個 Package 名</string>
+    <string name="installer_attribution_none_summary">用返 Yousj Market 自己個 Package 名</string>
     <string name="installer_attribution_custom_title">自訂安裝來源 Package 名</string>
     <string name="installer_attribution_custom_hint">例如 com.android.vending</string>
     <string name="install_permission_title">需要安裝權限</string>
@@ -323,6 +323,7 @@
     <!-- About -->
     <string name="about">關於</string>
     <string name="about_summary">版本資訊同項目地址</string>
+    <string name="app_display_name">Yousj Market</string>
     <string name="about_title">關於</string>
     <string name="about_project">項目地址</string>
     <string name="about_open_source_licenses">開放原始碼授權</string>
@@ -351,7 +352,7 @@
     <string name="date_today">今日</string>
     <string name="date_yesterday">尋日</string>
     <string name="date_full">%1$d 年 %2$d 月 %3$d 日</string>
-    <string name="image_saved">已經儲存咗去 Pictures/AppMarket</string>
+    <string name="image_saved">已經儲存咗去 Pictures/Market</string>
     <string name="image_save_failed">儲存唔到圖片</string>
     <string name="image_save_unsupported">淨係 Android 先儲存到圖片</string>
     <string name="check_for_updates">檢查更新</string>

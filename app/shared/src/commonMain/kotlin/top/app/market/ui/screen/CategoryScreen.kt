@@ -123,8 +123,8 @@ fun CategoryTab(
 
     PlayTabScaffold(title = title) { topPadding, backdropModifier, scrollBehavior ->
         val contentPadding = PaddingValues(
-            start = 12.dp,
-            end = 12.dp,
+            start = 0.dp,
+            end = 0.dp,
             top = topPadding + PageVerticalPadding,
             bottom = bottomPadding + PageVerticalPadding,
         )
@@ -160,7 +160,7 @@ fun CategoryTab(
                                     selected = selection.appSubCategory,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectSubCategory,
-                                    modifier = Modifier.padding(bottom = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
                                 )
                             }
                         }
@@ -173,7 +173,7 @@ fun CategoryTab(
                                 selected = optionList.firstOrNull { it.id == selectedId } ?: optionList.first(),
                                 label = { it.name },
                                 onSelect = { viewModel.selectOption(category, it.id) },
-                                modifier = Modifier.padding(bottom = 8.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
                             )
                         }
                     }
@@ -184,7 +184,7 @@ fun CategoryTab(
                                     selected = selection.gameRanking,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectGameRanking,
-                                    modifier = Modifier.padding(bottom = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
                                 )
                             }
                         }
@@ -195,7 +195,7 @@ fun CategoryTab(
                                     selected = selection.gameSubCategory,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectGameSubCategory,
-                                    modifier = Modifier.padding(bottom = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
                                 )
                             }
                         }
@@ -204,13 +204,13 @@ fun CategoryTab(
                                 Text(
                                     text = state.errorMessage,
                                     color = MiuixTheme.colorScheme.onErrorContainer,
-                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                 )
                                 Text(
                                     text = retryText,
                                     color = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier
-                                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                                        .padding(horizontal = 16.dp, vertical = 8.dp)
                                         .clickable { viewModel.refresh(category) },
                                 )
                             }
@@ -219,7 +219,7 @@ fun CategoryTab(
                                 Text(
                                     text = noResults,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp),
                                 )
                             }
                         }

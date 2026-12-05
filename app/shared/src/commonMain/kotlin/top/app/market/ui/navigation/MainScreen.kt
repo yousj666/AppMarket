@@ -35,7 +35,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,26 +51,19 @@ import top.app.market.platform.UiPlatform
 import top.app.market.resources.Res
 import top.app.market.resources.nav_apps
 import top.app.market.resources.nav_games
-import top.app.market.resources.nav_muse
 import top.app.market.resources.nav_search
 import top.app.market.resources.nav_settings
 import top.app.market.resources.nav_today
 import top.app.market.resources.nav_updates
 import top.app.market.ui.component.FloatingBottomBar
 import top.app.market.ui.component.FloatingBottomBarItem
-import top.app.market.ui.component.blur.BlurredBar
-import top.app.market.ui.component.blur.rememberBlurBackdrop
 import top.app.market.domain.model.market.AppCategory
 import top.app.market.ui.screen.CategoryTab
-import top.app.market.ui.screen.MuseScreen
 import top.app.market.ui.screen.SearchTab
 import top.app.market.ui.screen.SettingsTab
 import top.app.market.ui.screen.TodayTab
 import top.app.market.ui.screen.UpdatesTab
-import top.app.market.ui.theme.LocalEnableFloatingBottomBar
-import top.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import top.app.market.ui.theme.LocalEnableNavigationBadge
-import top.app.market.ui.theme.MuseChatIcon
 import top.app.market.ui.theme.PlayTheme
 import top.app.market.ui.util.rememberIsWideScreen
 import top.app.market.viewmodel.InstallerSettingsViewModel
@@ -88,8 +80,6 @@ import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BadgedBox
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
@@ -108,8 +98,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
 // 主页签集合按平台能力裁剪：桌面端（无法扫描已装应用 / 安装）不含「更新」。
-// Muse 与设置一样不经过 enabledTabs 开关，常驻底栏。
-private enum class MainTab { Today, Games, Apps, Updates, Search, Muse, Settings }
+private enum class MainTab { Today, Games, Apps, Updates, Search, Settings }
 
 @Composable
 fun MainPage(
@@ -125,8 +114,6 @@ fun MainPage(
     val uiPlatform = koinInject<UiPlatform>()
     val themePreferences = koinInject<ThemePreferencesRepository>()
     val preferencesInitialized by themePreferences.initialized.collectAsStateWithLifecycle()
-    val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
-    val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val enabledTabs by themePreferences.enabledTabs.collectAsStateWithLifecycle()
     val appManagementSupported = uiPlatform.packageInstallationSupported
@@ -137,7 +124,6 @@ fun MainPage(
             if ("apps" in enabledTabs) add(MainTab.Apps)
             if (appManagementSupported && "updates" in enabledTabs) add(MainTab.Updates)
             if ("search" in enabledTabs) add(MainTab.Search)
-            add(MainTab.Muse)
             add(MainTab.Settings)
         }.ifEmpty {
             listOf(MainTab.Today, MainTab.Settings)
@@ -239,6 +225,13 @@ fun MainPage(
                     onClickArticle = { article ->
                         navigator.push(Route.TodayArticle(article.rId))
                     },
+                    // 首页搜索栏：有 Search 标签页时才出现，点它切到搜索页（已在搜索页时聚焦输入框）；
+                    // Search 标签页被关掉时不传回调，搜索栏不显示，绝不出现点了没反应的假框。
+                    onSearchClick = if (searchPage >= 0) {
+                        { onSearchTabClick() }
+                    } else {
+                        null
+                    },
                 )
 
                 MainTab.Games -> CategoryTab(
@@ -270,8 +263,6 @@ fun MainPage(
                     isCurrentPage = selectedPage == searchPage,
                     focusRequestId = searchFocusRequestId,
                 )
-
-                MainTab.Muse -> MuseScreen(bottomPadding = bottomPadding)
 
                 MainTab.Settings -> SettingsTab(
                     updatesViewModel = updatesViewModel,
@@ -339,9 +330,11 @@ fun MainPage(
         }
     } else {
         PlayTheme {
-        val blurBackdrop = rememberBlurBackdrop()
-        val blurActive = blurBackdrop != null
-        val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+        // 液态玻璃底栏是默认外观：悬浮底栏 + 模糊常开，不再经过默认全关的三档主题开关
+        // （enableFloatingBottomBar / enableFloatingBottomBarBlur / enableBlur 默认
+        // 都是 false——新机上用户看到的是一条不透明旧底栏，根本没有玻璃，这是真机上
+        // “根本没有液态玻璃”的头号根因）。设置里的两档开关因此暂不影响主底栏；
+        // 想恢复开关语义时，把 ThemePreferenceKeys 里三档的默认值改成 true 再接回开关。
         val surfaceColor = MiuixTheme.colorScheme.surface
         val glassBackdrop = rememberLayerBackdrop {
             drawRect(surfaceColor)
@@ -351,23 +344,7 @@ fun MainPage(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
-                    if (!enableFloatingBottomBar) {
-                        BlurredBar(backdrop = blurBackdrop, blurActive = blurActive) {
-                            NavigationBar(color = barColor) {
-                                tabs.forEachIndexed { index, tab ->
-                                    NavigationBarItem(
-                                        modifier = Modifier.weight(1f),
-                                        selected = selectedPage == index,
-                                        onClick = { onTabClick(index, tab) },
-                                        icon = tab.icon,
-                                        label = stringResource(tab.labelRes),
-                                        badge = navigationBadge(tab, updatesState.updates.size),
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        FloatingBottomBar(
+                    FloatingBottomBar(
                             modifier = Modifier
                                 .padding(
                                     bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues()
@@ -377,7 +354,7 @@ fun MainPage(
                             onSelected = { index -> onTabClick(index, tabs[index]) },
                             backdrop = glassBackdrop,
                             tabsCount = tabs.size,
-                            isBlurEnabled = enableFloatingBottomBarBlur,
+                            isBlurEnabled = true,
                         ) {
                             tabs.forEachIndexed { index, tab ->
                                 val label = stringResource(tab.labelRes)
@@ -423,25 +400,17 @@ fun MainPage(
                                 }
                             }
                         }
-                    }
                 }
             },
         ) { padding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop) else Modifier),
-            ) {
+            // 内容区只包一层 Box：竖向滑动交给各页自己的 LazyColumn/LazyVerticalGrid，
+            // 横向 pager 只拦截横向手势。之前怀疑过的 pager 拦截、定高容器都不成立——
+            // 真正吞掉竖滑的是 PlayTabScaffold 里未配置的 scrollBehavior（见该文件）。
+            Box(modifier = Modifier.fillMaxSize()) {
                 pagerContent(
                     Modifier
                         .fillMaxSize()
-                        .then(
-                            if (enableFloatingBottomBar && enableFloatingBottomBarBlur) {
-                                Modifier.layerBackdrop(glassBackdrop)
-                            } else {
-                                Modifier
-                            },
-                        ),
+                        .layerBackdrop(glassBackdrop),
                     padding.calculateBottomPadding(),
                 )
             }
@@ -463,7 +432,6 @@ private val MainTab.icon
         MainTab.Apps -> MiuixIcons.Create
         MainTab.Updates -> MiuixIcons.Update
         MainTab.Search -> MiuixIcons.Search
-        MainTab.Muse -> MuseChatIcon
         MainTab.Settings -> MiuixIcons.Settings
     }
 
@@ -474,7 +442,6 @@ private val MainTab.labelRes
         MainTab.Apps -> Res.string.nav_apps
         MainTab.Updates -> Res.string.nav_updates
         MainTab.Search -> Res.string.nav_search
-        MainTab.Muse -> Res.string.nav_muse
         MainTab.Settings -> Res.string.nav_settings
     }
 

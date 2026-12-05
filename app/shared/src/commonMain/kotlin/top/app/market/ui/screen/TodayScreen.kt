@@ -45,9 +45,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -66,6 +63,7 @@ import top.app.market.resources.Res
 import top.app.market.resources.golden_award
 import top.app.market.resources.nav_today
 import top.app.market.resources.num_updates_pending
+import top.app.market.resources.search_hint
 import top.app.market.resources.view
 import top.app.market.ui.component.AppAsyncImage
 import top.app.market.ui.component.AppButton
@@ -81,10 +79,12 @@ import top.app.market.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -93,6 +93,49 @@ import kotlin.math.ceil
 private val PaperCardRadius = 16.dp
 private val TodayGridMinCellWidth = 320.dp
 
+/**
+ * 首页顶部常驻搜索栏：白底固定栏 + 浅灰圆角框（样式照搜索页的 PlaySearchTopBar）。
+ * 本身不是输入框，点它切到搜索页；放在 LazyVerticalGrid 的 stickyHeader 里，
+ * 列表滚动时仍钉在标题栏下方。
+ */
+@Composable
+private fun TodaySearchBar(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(44.dp)
+                .squircleSurface(
+                    color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                    cornerRadius = 22.dp,
+                )
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.Search,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(Res.string.search_hint),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 16.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 fun TodayTab(
     viewModel: TodayViewModel,
@@ -100,6 +143,8 @@ fun TodayTab(
     onClickArticle: (TodayArticle) -> Unit,
     updatesViewModel: UpdatesViewModel? = null,
     onClickViewUpdates: () -> Unit = {},
+    // 首页搜索栏回调：为 null 时不显示搜索栏（Search 标签页被关掉时），绝不留假框。
+    onSearchClick: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState = updatesViewModel?.uiState?.collectAsStateWithLifecycle()?.value
@@ -162,13 +207,18 @@ fun TodayTab(
                     .overScrollVertical()
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
+                    start = 16.dp,
+                    end = 16.dp,
                     top = topPadding + PageVerticalPadding,
                     bottom = bottomPadding + PageVerticalPadding,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
             ) {
+                if (onSearchClick != null) {
+                    stickyHeader(key = "search") {
+                        TodaySearchBar(onClick = onSearchClick)
+                    }
+                }
                 if (showUpdatesCard) {
                     item(
                         key = "updates",
@@ -192,7 +242,6 @@ fun TodayTab(
                 items(state.feed.items, key = { "feed-${it.rId.ifBlank { it.articleLink }}" }) { item ->
                     FeaturedArticleCard(
                         item = item,
-                        fullCoverOverlay = state.source.capabilities.todayFullCoverOverlay,
                         modifier = Modifier
                             .animateItem(placementSpec = null)
                             .padding(bottom = 20.dp),
@@ -258,13 +307,10 @@ private fun PendingUpdatesCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val firstRow = remember(updates) { updates.filterIndexed { index, _ -> index % 2 == 0 } }
-    val secondRow = remember(updates) { updates.filterIndexed { index, _ -> index % 2 == 1 } }
-
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val rowCapacity = ((maxWidth - 8.dp) / 80.dp).toInt().coerceAtLeast(1)
-        val fitsOneRow = updates.size <= rowCapacity
-        val singleRowLayout = updates.size <= rowCapacity * 2
+        // Play 风格：静态图标行，只放得下一行的数量，不自动滚动跑马灯。
+        val visibleIcons = remember(updates, rowCapacity) { updates.take(rowCapacity) }
 
         // Play 风格：白底 + 细描边，不用 Miuix 卡片。
         Box(
@@ -303,14 +349,7 @@ private fun PendingUpdatesCard(
                         .fillMaxWidth()
                         .padding(bottom = 16.dp),
                 ) {
-                    when {
-                        fitsOneRow -> StaticIconRow(updates)
-                        singleRowLayout -> ScrollingIconRow(updates, moveLeft = true)
-                        else -> Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                            ScrollingIconRow(firstRow, moveLeft = true)
-                            ScrollingIconRow(secondRow, moveLeft = false)
-                        }
-                    }
+                    StaticIconRow(visibleIcons)
                 }
             }
         }
@@ -468,14 +507,11 @@ internal fun AdaptiveAppIconRow(
 private fun FeaturedArticleCard(
     item: TodayFeaturedItem,
     modifier: Modifier = Modifier,
-    fullCoverOverlay: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val fallbackColor = MiuixTheme.colorScheme.primary
-    var gradientColor by remember(item.coverImage, fallbackColor) { mutableStateOf(fallbackColor) }
-    var coverRatio by remember(item.coverImage) { mutableStateOf<Float?>(null) }
     val app = item.app ?: item.apps.singleOrNull()
     val hasCover = item.coverImage.isNotBlank()
+    var coverRatio by remember(item.coverImage) { mutableStateOf<Float?>(null) }
     val coverSizeModifier = Modifier
         .fillMaxWidth()
         .then(
@@ -486,58 +522,37 @@ private fun FeaturedArticleCard(
             }
         )
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = PaperCardRadius,
-        insideMargin = PaddingValues(0.dp),
-        colors = CardDefaults.defaultColors(
-            color = gradientColor,
-            contentColor = MiuixTheme.colorScheme.onPrimary,
-        ),
-        onClick = onClick,
+    // Play 风格：白底卡片——封面图在上、文案与应用行在下用黑字，不再按封面取色染整卡底色、
+    // 不再把白字叠在封面上。所有来源统一这一种排版。
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(PaperCardRadius))
+            .background(MiuixTheme.colorScheme.surface)
+            .border(1.dp, MiuixTheme.colorScheme.dividerLine, RoundedCornerShape(PaperCardRadius))
+            .clickable(onClick = onClick),
     ) {
-        // 小米今日整卡覆盖：两行文案与应用行都叠加在封面上；其余来源保持两行文案覆盖 + 应用行附加
-        if (fullCoverOverlay && hasCover) {
-            Box(coverSizeModifier) {
+        Column(Modifier.fillMaxWidth()) {
+            if (hasCover) {
                 FeaturedCoverImage(
                     item = item,
-                    modifier = Modifier.fillMaxSize(),
-                    onGradientColor = { gradientColor = it },
+                    modifier = coverSizeModifier,
                     onCoverSize = { width, height -> coverRatio = width.toFloat() / height },
                 )
-                if (item.showCoverText) {
-                    CoverScrim(gradientColor)
-                    Column(Modifier.fillMaxWidth().align(Alignment.BottomStart)) {
-                        EditorialFeatureContent(item)
-                        if (app != null) AppFeatureContent(app)
-                    }
-                } else if (app != null) {
-                    AppFeatureContent(app, appBarColor = gradientColor)
-                }
             }
-        } else {
-            Column(Modifier.fillMaxWidth()) {
-                if (hasCover) {
-                    Box(coverSizeModifier) {
-                        FeaturedCoverImage(
-                            item = item,
-                            modifier = Modifier.fillMaxSize(),
-                            onGradientColor = { gradientColor = it },
-                            onCoverSize = { width, height -> coverRatio = width.toFloat() / height },
-                        )
-                        if (item.showCoverText) {
-                            CoverScrim(gradientColor)
-                            EditorialFeatureContent(item, Modifier.align(Alignment.BottomStart))
-                        }
+            if (item.showCoverText || app != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (item.showCoverText) {
+                        EditorialFeatureContent(item)
                     }
-                }
-                if (app != null) {
-                    AppFeatureContent(
-                        app = app,
-                        appBarColor = gradientColor.takeUnless { hasCover && item.showCoverText },
-                    )
-                } else if (item.showCoverText) {
-                    EditorialFeatureContent(item)
+                    if (app != null) {
+                        AppFeatureContent(app)
+                    }
                 }
             }
         }
@@ -548,7 +563,6 @@ private fun FeaturedArticleCard(
 private fun FeaturedCoverImage(
     item: TodayFeaturedItem,
     modifier: Modifier = Modifier,
-    onGradientColor: (Color) -> Unit,
     onCoverSize: (width: Int, height: Int) -> Unit,
 ) {
     AppAsyncImage(
@@ -557,7 +571,6 @@ private fun FeaturedCoverImage(
         modifier = modifier,
         contentScale = ContentScale.Crop,
         alignment = Alignment.TopCenter,
-        onDominantColor = onGradientColor,
         onLoaded = { image ->
             if (image.width > 0 && image.height > 0) {
                 onCoverSize(image.width, image.height)
@@ -565,23 +578,7 @@ private fun FeaturedCoverImage(
         },
         showLoadingIndicator = true,
         loadingIndicatorAlignment = BiasAlignment(0f, -0.25f),
-        loadingIndicatorColor = MiuixTheme.colorScheme.onPrimary,
-    )
-}
-
-@Composable
-private fun CoverScrim(color: Color) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to color.copy(alpha = 0f),
-                    0.54f to color.copy(alpha = 0f),
-                    0.76f to color,
-                    1f to color,
-                ),
-            ),
+        loadingIndicatorColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
 }
 
@@ -593,9 +590,8 @@ private fun EditorialFeatureContent(
     val label = item.awardName.ifBlank { stringResource(Res.string.golden_award) }
     val appName = (item.app ?: item.apps.singleOrNull())?.displayName
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (item.showTitleLabel) {
             FeatureLabel(todayAwardLabel(label, item.title, appName))
@@ -608,14 +604,10 @@ private fun EditorialFeatureContent(
 @Composable
 private fun AppFeatureContent(
     app: MarketAppInfo,
-    appBarColor: Color? = null,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(appBarColor ?: MiuixTheme.colorScheme.onBackground.copy(alpha = 0.10f))
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppIcon(
@@ -626,7 +618,7 @@ private fun AppFeatureContent(
         Column(Modifier.weight(1f)) {
             Text(
                 text = appDisplayName(app.displayName, app.source),
-                color = MiuixTheme.colorScheme.onPrimary,
+                color = MiuixTheme.colorScheme.onSurface,
                 style = MiuixTheme.textStyles.headline1.copy(
                     fontWeight = FontWeight.Medium,
                     lineHeight = 22.sp,
@@ -643,13 +635,10 @@ private fun AppFeatureContent(
 private fun FeatureLabel(text: String) {
     Text(
         text = text,
-        color = MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
+        color = MiuixTheme.colorScheme.primary,
         style = MiuixTheme.textStyles.body2.copy(lineHeight = 16.sp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.graphicsLayer {
-            blendMode = BlendMode.Plus
-        }
     )
 }
 
@@ -657,9 +646,9 @@ private fun FeatureLabel(text: String) {
 private fun FeatureTitle(text: String) {
     Text(
         text = text,
-        color = MiuixTheme.colorScheme.onPrimary,
+        color = MiuixTheme.colorScheme.onSurface,
         style = MiuixTheme.textStyles.title3.copy(lineHeight = 24.sp),
-        maxLines = 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -668,12 +657,9 @@ private fun FeatureTitle(text: String) {
 private fun FeatureSummary(text: String) {
     Text(
         text = text,
-        color = MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.4f),
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.graphicsLayer {
-            blendMode = BlendMode.Plus
-        }
     )
 }

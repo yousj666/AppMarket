@@ -1,4 +1,4 @@
-# AppMarket
+# Yousj Market
 
 Kotlin Multiplatform（Android + Desktop）应用商店客户端，UI 使用 Compose Multiplatform + miuix（`top.yukonga.miuix.kmp`）。
 

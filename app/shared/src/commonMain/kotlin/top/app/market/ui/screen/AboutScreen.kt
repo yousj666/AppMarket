@@ -57,6 +57,7 @@ import top.app.market.resources.about_open_source_licenses
 import top.app.market.resources.about_project
 import top.app.market.resources.about_title
 import top.app.market.resources.already_latest_version
+import top.app.market.resources.app_display_name
 import top.app.market.resources.back
 import top.app.market.resources.check_for_updates
 import top.app.market.resources.check_for_updates_summary
@@ -302,7 +303,7 @@ private fun AboutContent(
                             )
                         } else Modifier
                     ),
-                text = misc.VersionInfo.APP_NAME,
+                text = stringResource(Res.string.app_display_name),
                 color = colorScheme.onBackground,
                 fontWeight = FontWeight.Bold,
                 fontSize = 35.sp,
@@ -383,8 +384,8 @@ private fun AboutContent(
                         )
                         ArrowPreference(
                             title = "GitHub",
-                            summary = "github.com/HSSkyBoy/AppMarket",
-                            onClick = { onOpenUrl("https://github.com/HSSkyBoy/AppMarket") },
+                            summary = "github.com/yousj666/yousj-market",
+                            onClick = { onOpenUrl("https://github.com/yousj666/yousj-market") },
                         )
                     }
                     SectionTitle(text = stringResource(Res.string.about_open_source_licenses))

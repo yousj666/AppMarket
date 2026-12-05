@@ -1,4 +1,4 @@
-# AppMarket
+# Yousj Market
 
 基于 **Kotlin Multiplatform** 的现代化跨平台应用商店，支持 **Android** 与 **Desktop (JVM)**。采用 **miuix** 设计语言，拥有流畅优雅的视觉交互，聚合多家主流应用源。
 
@@ -7,7 +7,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.20-blue.svg?logo=kotlin)](https://kotlinlang.org)
 [![Compose Multiplatform](https://img.shields.io/badge/Compose%20Multiplatform-1.12.0-blue?logo=jetpackcompose)](https://github.com/JetBrains/compose-multiplatform)
 [![miuix](https://img.shields.io/badge/UI-miuix-FF6900.svg)](https://github.com/compose-miuix-ui/miuix)
-[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Desktop-green.svg)](https://github.com/YuKongA/AppMarket)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Desktop-green.svg)](https://github.com/yousj666/yousj-market)
 [![Android Min SDK](<https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-brightgreen.svg?logo=android>)](https://android.com)
 [![JDK](https://img.shields.io/badge/JDK-21-orange.svg?logo=openjdk)](https://openjdk.org)
 
@@ -26,7 +26,7 @@
 
 ## 目录
 
-- [AppMarket](#appmarket)
+- [Yousj Market](#yousj-market)
   - [目录](#目录)
   - [特性概览](#特性概览)
   - [支持的应用源](#支持的应用源)
@@ -98,7 +98,7 @@ Google Play 来源**不登录任何 Google 账号**，而是通过 **Aurora（�
 
 ### F-Droid 镜像源与自建配置
 
-为了解决国内网络访问官方 F-Droid 缓慢或受限的问题，AppMarket 的 F-Droid 来源**默认使用国内优质镜像源**下载 APK 与中继数据，并在客户端「设置 - 搜索来源 - F-Droid 镜像源」中提供可视化切换：
+为了解决国内网络访问官方 F-Droid 缓慢或受限的问题，Yousj Market 的 F-Droid 来源**默认使用国内优质镜像源**下载 APK 与中继数据，并在客户端「设置 - 搜索来源 - F-Droid 镜像源」中提供可视化切换：
 
 - **南京大学开源镜像站 (NJU)**：`https://mirror.nju.edu.cn/fdroid/repo`（默认推荐，CDN 加速支持）
 - **清华大学开源软件镜像站 (TUNA)**：`https://mirrors.tuna.tsinghua.edu.cn/fdroid/repo`（权威稳定同步源）
@@ -149,9 +149,9 @@ enum class FDroidMirror(
 
 ## 商店链接识别
 
-AppMarket 能解析各家应用商店的应用详情链接，并在应用内打开对应详情页，有三个入口：
+Yousj Market 能解析各家应用商店的应用详情链接，并在应用内打开对应详情页，有三个入口：
 
-- **系统链接**（Android）：在浏览器、聊天软件中点击商店链接，可选择用 AppMarket 打开。
+- **系统链接**（Android）：在浏览器、聊天软件中点击商店链接，可选择用 Yousj Market 打开。
 - **剪贴板识别**：进入应用（窗口获得焦点）时读取剪贴板，识别到商店链接就弹窗询问是否打开；同一链接只询问一次，可在 设置 中关闭「识别剪贴板中的商店链接」。Android 12 及以上读取剪贴板内容时系统会提示，因此仅在剪贴板内容变化时才读取。
 - **分享文案**：剪贴板里的整段文字（如「【微信】快来下载吧！https://app.mi.com/details?id=…」）也会被识别，取第一个可识别的链接。
 - **短链接**：华为应用市场「复制链接」得到的短链接（`url.cloud.huawei.com/xxxx`）会联网展开（跟随 302 跳转）后再识别。只会展开这个已知短链域名，不会去访问剪贴板里的其他网址。
@@ -203,8 +203,8 @@ AppMarket 能解析各家应用商店的应用详情链接，并在应用内打�
   | `play.google.com`                                      | `/store/apps/details` |
   | `www.coolapk.com`                                      | `/apk`                |
 
-- 解析器认得、但 Manifest 未声明的网页链接（OPPO、荣耀的全部网页，以及 `appstore.huawei.com`、`apps.samsung.com`、`taptap.io`、`market.android.com`）：复制到剪贴板仍会被识别，但在浏览器中点击不会跳转到 AppMarket。
-- 网页链接未做域名验证，系统通常会弹出选择器，而不是直接用 AppMarket 打开。
+- 解析器认得、但 Manifest 未声明的网页链接（OPPO、荣耀的全部网页，以及 `appstore.huawei.com`、`apps.samsung.com`、`taptap.io`、`market.android.com`）：复制到剪贴板仍会被识别，但在浏览器中点击不会跳转到 Yousj Market。
+- 网页链接未做域名验证，系统通常会弹出选择器，而不是直接用 Yousj Market 打开。
 
 ---
 

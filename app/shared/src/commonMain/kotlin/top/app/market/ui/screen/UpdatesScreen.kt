@@ -106,8 +106,8 @@ fun UpdatesTab(
         title = stringResource(Res.string.nav_updates)
     ) { topPadding, backdropModifier, scrollBehavior ->
         val listPadding = PaddingValues(
-            start = 12.dp,
-            end = 12.dp,
+            start = 0.dp,
+            end = 0.dp,
             top = topPadding + PageVerticalPadding,
             bottom = bottomPadding + PageVerticalPadding,
         )

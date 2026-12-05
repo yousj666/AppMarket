@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -129,6 +130,8 @@ fun SearchTab(
     }
 
     val scrollBehavior = MiuixScrollBehavior()
+    // 固定顶栏不收起：与 PlayTabScaffold 同款修复，未设上限的 behavior 会吃掉全部上滑量。
+    SideEffect { scrollBehavior.state.heightOffsetLimit = 0f }
     var isFocused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -182,8 +185,8 @@ fun SearchTab(
         },
     ) { innerPadding ->
         val contentPadding = PaddingValues(
-            start = 12.dp,
-            end = 12.dp,
+            start = 0.dp,
+            end = 0.dp,
             top = innerPadding.calculateTopPadding() + PageVerticalPadding,
             bottom = bottomPadding + PageVerticalPadding,
         )
@@ -351,7 +354,7 @@ private fun SearchResultsList(
                 Text(
                     state.errorMessage,
                     color = MiuixTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
         } else if (state.showNoResults) {
@@ -359,7 +362,7 @@ private fun SearchResultsList(
                 Text(
                     noResults,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
         }
@@ -368,7 +371,7 @@ private fun SearchResultsList(
             item(key = "history") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -389,7 +392,7 @@ private fun SearchResultsList(
                         )
                     }
                     FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {

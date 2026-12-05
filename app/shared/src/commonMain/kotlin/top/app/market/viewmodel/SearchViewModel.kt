@@ -195,7 +195,8 @@ class SearchViewModel(
                 _uiState.update { it.copy(loading = false, errorMessage = failure?.message ?: "Search failed") }
                 return@launch
             }
-            val items = toItems(mergeApps(emptyList(), orderedApps(fetched)), emptyList())
+            // 精选目录条目先行占位：同包名的实时结果版本更高时由 mergeApps 替换值、位置不动。
+            val items = toItems(mergeApps(curatedAppsFor(keyword), orderedApps(fetched)), emptyList())
             _uiState.update {
                 it.copy(
                     loading = false,

@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -97,6 +98,17 @@ import kotlin.math.sign
 import kotlin.math.sin
 
 val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
+
+/**
+ * 液态玻璃的可见性底线。白底白字内容上，4dp 模糊 + 0.4 白底肉眼约等于透明——
+ * 之前底栏“根本没有液态玻璃”就是这组数值的直接后果。数值改动受
+ * FloatingBottomBarGlassTest 回归保护（模糊半径、底色与回退透明度都有下限）。
+ */
+val LiquidGlassBlurRadius = 24.dp
+val LiquidGlassTintAlphaTop = 0.62f
+val LiquidGlassTintAlphaBottom = 0.48f
+val LiquidGlassFallbackAlphaLight = 0.62f
+val LiquidGlassFallbackAlphaDark = 0.68f
 
 private val indicatorSpecular = Highlight(
     width = 1.dp,
@@ -246,10 +258,28 @@ private fun FloatingBottomBarImpl(
     val tabContentColor = MiuixTheme.colorScheme.onSurface
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
     val containerColor = if (isBlurEnabled) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
+    // 着色器无关的底色与描边：Native 管线的 onDrawSurface 用这组纵向渐变（不再是 0.4 纯白），
+    // 再叠加下面那条全周描边。即使 HyperOS 上着色器管线静默失效（模糊/折射/高光全没画出来），
+    // 底栏仍以半透明磨砂丸 + 顶部高光 + 阴影的形态被看见，绝不退回透明或近透明。
+    val glassBaseColor = if (isDark) Color.Black else Color.White
+    val glassTint = Brush.verticalGradient(
+        listOf(
+            glassBaseColor.copy(alpha = LiquidGlassTintAlphaTop),
+            glassBaseColor.copy(alpha = LiquidGlassTintAlphaBottom),
+        ),
+    )
+    val glassEdgeBrush = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (isDark) 0.4f else 0.85f),
+            Color.White.copy(alpha = if (isDark) 0.1f else 0.18f),
+            Color.White.copy(alpha = if (isDark) 0.22f else 0.4f),
+        ),
+    )
     // 液态玻璃来源：系统原生着色器管线优先，无着色器时用纯 Compose 半透明回退。
     val glassMode = rememberLiquidGlassMode(isBlurEnabled)
     val glassFallbackColor =
-        if (isDark) Color.Black.copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f)
+        if (isDark) Color.Black.copy(alpha = LiquidGlassFallbackAlphaDark)
+        else Color.White.copy(alpha = LiquidGlassFallbackAlphaLight)
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -353,9 +383,9 @@ private fun FloatingBottomBarImpl(
                 .dropShadow(
                     shape = pillShape,
                     shadow = Shadow(
-                        radius = 10.dp,
+                        radius = 16.dp,
                         color = Color.Black,
-                        alpha = if (isDark) 0.2f else 0.1f,
+                        alpha = if (isDark) 0.35f else 0.18f,
                     ),
                 )
                 .then(
@@ -367,7 +397,7 @@ private fun FloatingBottomBarImpl(
                             effects = {
                                 padding = maxOf(padding, 40.dp.toPx())
                                 vibrancy()
-                                blur(4.dp.toPx(), 4.dp.toPx())
+                                blur(LiquidGlassBlurRadius.toPx(), LiquidGlassBlurRadius.toPx())
                                 lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
                             },
                             highlight = { baseHighlight.value.copy(alpha = 0.75f) },
@@ -377,16 +407,11 @@ private fun FloatingBottomBarImpl(
                                 scaleX = scale
                                 scaleY = scale
                             },
-                            onDrawSurface = { drawRect(containerColor) },
+                            onDrawSurface = { drawRect(glassTint) },
                         )
                         // 自研回退：无着色器时不留白底生硬条，半透明 + 高光描边 + 内阴影模拟玻璃。
                         LiquidGlassMode.Custom -> Modifier
                             .background(glassFallbackColor, pillShape)
-                            .border(
-                                1.dp,
-                                Color.White.copy(alpha = if (isDark) 0.15f else 0.6f),
-                                pillShape,
-                            )
                             .innerShadow(shape = pillShape) {
                                 InnerShadow(
                                     radius = 12.dp,
@@ -397,6 +422,9 @@ private fun FloatingBottomBarImpl(
                         LiquidGlassMode.Opaque -> Modifier.background(containerColor, pillShape)
                     },
                 )
+                // 与着色器无关的全周描边（顶部高光最亮）：三种模式共用，着色器管线
+                // 静默失效时这条边仍在，底栏不会只剩一团看不清的淡影。
+                .border(1.dp, glassEdgeBrush, pillShape)
                 .then(
                     if (glassMode != LiquidGlassMode.Opaque) {
                         interactiveHighlight.modifier.then(interactiveHighlight.gestureModifier)
@@ -429,7 +457,7 @@ private fun FloatingBottomBarImpl(
                             shape = { pillShape },
                             effects = {
                                 vibrancy()
-                                blur(4.dp.toPx(), 4.dp.toPx())
+                                blur(LiquidGlassBlurRadius.toPx(), LiquidGlassBlurRadius.toPx())
                                 lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
                             },
                             onDrawSurface = { drawRect(containerColor) },

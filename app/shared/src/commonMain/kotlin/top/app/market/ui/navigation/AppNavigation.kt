@@ -21,7 +21,6 @@ import top.app.market.ui.screen.HistoricalVersionsScreen
 import top.app.market.ui.screen.IgnoredAppsScreen
 import top.app.market.ui.screen.InstallerSettingsScreen
 import top.app.market.ui.screen.ManualUpdateScreen
-import top.app.market.ui.screen.MuseScreen
 import top.app.market.ui.screen.SavedPackagesScreen
 import top.app.market.ui.screen.ThemeSettingsScreen
 import top.app.market.ui.screen.TodayArticleScreen
@@ -173,9 +172,6 @@ fun AppNavigation(
                     },
                     onBack = { navigator.pop() },
                 )
-            }
-            entry<Route.Muse>(swipeDismiss = swipeBackDirection) {
-                MuseScreen()
             }
             entry<Route.DeviceProfile>(swipeDismiss = swipeBackDirection) {
                 val vm = koinViewModel<DeviceProfileViewModel>()

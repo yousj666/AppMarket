@@ -261,7 +261,7 @@
     <string name="installer_attribution_custom">Custom package</string>
     <string name="installer_attribution_custom_summary">Use custom package name (%1$s)</string>
     <string name="installer_attribution_none">None</string>
-    <string name="installer_attribution_none_summary">Use AppMarket package name</string>
+    <string name="installer_attribution_none_summary">Use Yousj Market package name</string>
     <string name="installer_attribution_custom_title">Custom installer package</string>
     <string name="installer_attribution_custom_hint">e.g. com.android.vending</string>
     <string name="install_permission_title">Installation permission required</string>
@@ -333,6 +333,7 @@
     <!-- About -->
     <string name="about">About</string>
     <string name="about_summary">Version info and project link</string>
+    <string name="app_display_name">Yousj Market</string>
     <string name="about_title">About</string>
     <string name="about_project">Project repository</string>
     <string name="about_open_source_licenses">Open source licenses</string>
@@ -361,7 +362,7 @@
     <string name="date_today">Today</string>
     <string name="date_yesterday">Yesterday</string>
     <string name="date_full">%2$d/%3$d/%1$d</string>
-    <string name="image_saved">Saved to Pictures/AppMarket</string>
+    <string name="image_saved">Saved to Pictures/Market</string>
     <string name="image_save_failed">Could not save the image</string>
     <string name="image_save_unsupported">Saving images is only available on Android</string>
     <string name="check_for_updates">Check for updates</string>

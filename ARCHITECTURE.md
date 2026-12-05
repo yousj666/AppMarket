@@ -1,6 +1,6 @@
 # Architecture
 
-AppMarket follows a Clean Architecture dependency direction:
+Yousj Market follows a Clean Architecture dependency direction:
 
 ```text
 app:android / app:desktop -> app:shared -> domain

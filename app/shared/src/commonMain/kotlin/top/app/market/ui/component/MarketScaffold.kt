@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -483,6 +484,14 @@ fun PlayTabScaffold(
     content: @Composable (topPadding: Dp, backdropModifier: Modifier, scrollBehavior: ScrollBehavior) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
+    // 顶栏固定不折叠，必须把折叠上限锁在 0，否则主内容滑不动：
+    // 未配置的 behavior 默认 heightOffsetLimit 是 -Float.MAX_VALUE（与 Material3 的
+    // TopAppBarState 同款默认值，正常由顶栏在测量时改成 -顶栏高度；PlayTopBar 是固定栏，
+    // 从不碰 scrollBehavior）。它的 nestedScrollConnection 会在 onPreScroll 里把全部
+    // 上滑量当成“收起顶栏”吃掉——顶栏本身一动不动，列表却永远收不到滚动。第二波把
+    // 首页/分类/更新切到这个脚手架后，三页全中招；横向 pager 与 LazyColumn 本身无辜。
+    // 上限为 0 时 behavior 不再消费任何滚动量，列表恢复正常上下滑动。
+    SideEffect { scrollBehavior.state.heightOffsetLimit = 0f }
     val backdrop = rememberBlurBackdrop()
     Scaffold(
         topBar = {

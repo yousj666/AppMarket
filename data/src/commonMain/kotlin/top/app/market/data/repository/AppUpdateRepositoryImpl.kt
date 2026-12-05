@@ -41,7 +41,7 @@ class AppUpdateRepositoryImpl(
     override suspend fun checkForUpdate(currentVersionName: String): AppReleaseInfo? = withContext(Dispatchers.IO) {
         val response = client.get(GITHUB_API_URL) {
             header("Accept", "application/vnd.github+json")
-            header("User-Agent", "AppMarket-App")
+            header("User-Agent", "YousjMarket-App")
         }
         if (!response.status.isSuccess()) {
             // 仓库还没有任何 Release 时 GitHub 回 404，这才算“没有更新”。
@@ -92,10 +92,10 @@ class AppUpdateRepositoryImpl(
     }
 
     companion object {
-        // 自更新必须查本 fork 的 Release，不能再查上游 HSSkyBoy/AppMarket——
+        // 自更新必须查本仓库的 Release，不能再查上游 HSSkyBoy/AppMarket——
         // 否则会把上游版当成新版推给 Yousj Market 用户（仓库 remote 与 CI 发版
-        // 都在 yousj666/AppMarket）。
-        private const val GITHUB_API_URL = "https://api.github.com/repos/yousj666/AppMarket/releases/latest"
+        // 都在 yousj666/yousj-market）。
+        private const val GITHUB_API_URL = "https://api.github.com/repos/yousj666/yousj-market/releases/latest"
         private const val MIRROR_PREFIX = "https://gh-proxy.com/"
 
         internal fun isNewerVersion(remote: String, local: String): Boolean {

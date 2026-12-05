@@ -839,7 +839,7 @@ private fun AppDetailStatsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DetailStat(
@@ -966,7 +966,7 @@ private fun PreviewAndIntroductionSection(
                 )
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                 ) {
                     itemsIndexed(
                         current.promotions,
@@ -995,7 +995,7 @@ private fun PreviewAndIntroductionSection(
                 LazyRow(
                     modifier = Modifier.height(PREVIEW_ITEM_HEIGHT),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                 ) {
                     itemsIndexed(
                         current.videos,
@@ -1406,7 +1406,7 @@ private fun AppDetailHeading(
                 AppIcon(
                     url = detail.app.icon,
                     contentDescription = appDisplayName(detail.app.displayName, detail.app.source),
-                    size = 72.dp,
+                    size = 96.dp,
                 )
             }
             Column(

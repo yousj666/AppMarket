@@ -223,7 +223,7 @@ internal class UpdatePreferencesRepositoryImpl(
     }
 
     private fun parseNotifiedKeys(value: String?): Set<String> =
-        value?.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet() ?: emptySet()
+        value?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
 
     override fun isIgnored(app: MarketAppInfo): Boolean {
         if (_permanentIgnores.value.any { it.packageName == app.packageName }) return true

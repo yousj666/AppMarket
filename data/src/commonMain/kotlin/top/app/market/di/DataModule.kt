@@ -1,6 +1,7 @@
 package top.app.market.di
 
 import top.app.market.data.beta.BetaUpdateCheckerImpl
+import top.app.market.data.download.RecordingDownloadRepositoryImpl
 import top.app.market.data.store.UserAccountRepositoryImpl
 import top.app.market.data.store.WishlistRepositoryImpl
 import top.app.market.domain.repository.BetaUpdateChecker

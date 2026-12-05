@@ -99,6 +99,9 @@ internal class AndroidInstallRepositoryImpl(
                     throw error
                 }
             }
+            // try/catch 两路要么赋值要么抛错，到这里 access 一定非空；提一个非空本地量，
+            // 否则可空 var 在后面直接用会被编译器拒掉。
+            val backend = access ?: error("installer backend unavailable")
             pendingPackage = request.takeIf {
                 it.saveToDownloads && it.sourceSavedPackageId == null
             }?.let { packageStore.createPending(it) }
@@ -106,11 +109,11 @@ internal class AndroidInstallRepositoryImpl(
             val params = createSessionParams(
                 request = request,
                 userActionNotRequired = shouldRequestUserActionNotRequired(mode),
-                installerPackageName = access.installerPackageName,
+                installerPackageName = backend.installerPackageName,
             )
-            val createdSessionId = access.packageInstaller.createSession(params)
+            val createdSessionId = backend.packageInstaller.createSession(params)
             sessionId = createdSessionId
-            session = access.packageInstaller.openSession(createdSessionId).also(access::prepare)
+            session = backend.packageInstaller.openSession(createdSessionId).also(backend::prepare)
 
             // 写入会话 + 保存副本在大包上可达数十秒，不报进度用户会以为卡死
             val total = request.artifacts.map { it.transferSize }

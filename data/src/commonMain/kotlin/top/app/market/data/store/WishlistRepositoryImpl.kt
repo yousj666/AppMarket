@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 
 internal class WishlistRepositoryImpl(
@@ -57,7 +56,7 @@ internal class WishlistRepositoryImpl(
                     appId = app.appId,
                     versionCode = app.versionCode,
                     versionName = app.versionName,
-                    addedAtEpochMs = Clock.System.now().toEpochMilliseconds(),
+                    addedAtEpochMs = epochMillis(),
                 ),
             ) + current,
         )
@@ -83,7 +82,7 @@ internal class WishlistRepositoryImpl(
                         appId = app.appId,
                         versionCode = app.versionCode,
                         versionName = app.versionName,
-                        addedAtEpochMs = Clock.System.now().toEpochMilliseconds(),
+                        addedAtEpochMs = epochMillis(),
                     ),
                 ) + current,
             )

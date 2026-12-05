@@ -160,7 +160,7 @@ fun CategoryTab(
                                     selected = selection.appSubCategory,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectSubCategory,
-                                    modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                                 )
                             }
                         }
@@ -173,7 +173,7 @@ fun CategoryTab(
                                 selected = optionList.firstOrNull { it.id == selectedId } ?: optionList.first(),
                                 label = { it.name },
                                 onSelect = { viewModel.selectOption(category, it.id) },
-                                modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                             )
                         }
                     }
@@ -184,7 +184,7 @@ fun CategoryTab(
                                     selected = selection.gameRanking,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectGameRanking,
-                                    modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                                 )
                             }
                         }
@@ -195,7 +195,7 @@ fun CategoryTab(
                                     selected = selection.gameSubCategory,
                                     label = { stringResource(it.labelRes) },
                                     onSelect = viewModel::selectGameSubCategory,
-                                    modifier = Modifier.padding(horizontal = 16.dp, bottom = 8.dp),
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
                                 )
                             }
                         }

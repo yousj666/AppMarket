@@ -1,16 +1,5 @@
-// Yousj Market 自研液态玻璃底栏。
-//
-// 玻璃实现是我们自己的（ui/component/liquidglass）：脚手架把内容录进
-// YousjGlassBackdrop，底栏把录好的内容按相对位移重画、挂系统原生模糊
-// （Android 12+ 框架 RenderEffect，多遍高斯硬件加速；不可用时回退自研 AGSL
-// 5×5 高斯模糊或 Skia BlurEffect），再过一道自研折射着色器（背景在药丸边缘
-// 处弯曲、像透过水滴，叠在模糊之上才是液态玻璃），再叠纵向渐变底色。
-// 原来 AppMarket 那套 miuix blur（drawBackdrop / vibrancy / lens / BloomStroke /
-// rememberDeviceTilt）已全部不用。
-//
-// 保留的动画辅助（不是玻璃）：DampedDragAnimation（指示器阻尼拖拽）、
-// InteractiveHighlight（按压光斑）。指示器按压缩放以前只在 Native 模式下提供，
-// 现在三档模式统一提供。
+﻿// Adapted from compose-miuix-ui example (IosLiquidGlassNavigationBar) — Apache 2.0.
+// Behavior mirrored from KernelSU's Miuix floating bottom bar.
 
 package top.app.market.ui.component
 
@@ -39,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -51,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
@@ -76,20 +67,35 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.launch
 import top.app.market.ui.component.animation.DampedDragAnimation
 import top.app.market.ui.component.animation.InteractiveHighlight
-import top.app.market.ui.component.liquidglass.InnerShadow
-import top.app.market.ui.component.liquidglass.YousjGlassBackdrop
-import top.app.market.ui.component.liquidglass.YousjLiquidGlassMode
-import top.app.market.ui.component.liquidglass.innerShadow
-import top.app.market.ui.component.liquidglass.rememberYousjLiquidGlassMode
-import top.app.market.ui.component.liquidglass.yousjSampledGlass
+import top.app.market.ui.component.liquid.InnerShadow
+import top.app.market.ui.component.liquid.LiquidGlassMode
+import top.app.market.ui.component.liquid.innerShadow
+import top.app.market.ui.component.liquid.lens
+import top.app.market.ui.component.liquid.rememberCombinedBackdrop
+import top.app.market.ui.component.liquid.rememberLiquidGlassMode
+import top.app.market.ui.component.liquid.vibrancy
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.highlight.BloomStroke
+import top.yukonga.miuix.kmp.blur.highlight.Highlight
+import top.yukonga.miuix.kmp.blur.highlight.LightPosition
+import top.yukonga.miuix.kmp.blur.highlight.LightSource
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.sensor.rememberDeviceTilt
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import kotlin.math.sin
 
 val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
 
@@ -99,12 +105,74 @@ val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
  * FloatingBottomBarGlassTest 回归保护（模糊半径、底色与回退透明度都有下限）。
  */
 val LiquidGlassBlurRadius = 24.dp
-/** 药丸底栏圆角半径 = 栏高 64.dp 的一半；折射着色器按它算圆角矩形 SDF。 */
-val LiquidGlassPillCornerRadius = 32.dp
 val LiquidGlassTintAlphaTop = 0.62f
 val LiquidGlassTintAlphaBottom = 0.48f
 val LiquidGlassFallbackAlphaLight = 0.62f
 val LiquidGlassFallbackAlphaDark = 0.68f
+
+private val indicatorSpecular = Highlight(
+    width = 1.dp,
+    alpha = 1f,
+    style = BloomStroke(
+        color = Color.White.copy(alpha = 0.12f),
+        innerBlurRadius = 2.dp,
+        primaryLight = LightSource(
+            position = LightPosition(0.5f, -0.3f, -0.05f),
+            color = Color.White,
+            intensity = 1f,
+        ),
+        secondaryLight = LightSource(
+            position = LightPosition(0.5f, 0.8f, -0.5f),
+            color = Color.White,
+            intensity = 0.4f,
+        ),
+        dualPeak = true,
+    ),
+)
+
+private const val LIGHT_REF_X = 0.5f
+private const val LIGHT_REF_Y = 0.7f
+private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f
+private const val GRAVITY_ANGLE_STEP_RAD = (3.0 * PI / 180.0).toFloat()
+
+@Composable
+private fun rememberQuantizedGravityAngle(): State<Float> {
+    val tiltState = rememberDeviceTilt()
+    return remember(tiltState) {
+        derivedStateOf {
+            val tilt = tiltState.value
+            val gravityMagnitudeSquared = tilt.gravityX * tilt.gravityX + tilt.gravityY * tilt.gravityY
+            if (gravityMagnitudeSquared > GRAVITY_DIR_THRESHOLD_SQ) {
+                (atan2(tilt.gravityY, tilt.gravityX) / GRAVITY_ANGLE_STEP_RAD).roundToInt() *
+                        GRAVITY_ANGLE_STEP_RAD
+            } else {
+                (-PI / 2).toFloat()
+            }
+        }
+    }
+}
+
+@Composable
+private fun rememberGravityRotatedHighlight(base: Highlight, extraDegrees: Float = 0f): State<Highlight> {
+    val gravityAngle = rememberQuantizedGravityAngle()
+    return remember(gravityAngle, base, extraDegrees) {
+        derivedStateOf {
+            val baseStyle = base.style as BloomStroke
+            val radians = gravityAngle.value + (extraDegrees * PI / 180.0).toFloat()
+            base.copy(
+                style = baseStyle.copy(
+                    primaryLight = baseStyle.primaryLight.copy(
+                        position = LightPosition(
+                            x = LIGHT_REF_X + cos(radians),
+                            y = LIGHT_REF_Y + sin(radians),
+                            z = baseStyle.primaryLight.position.z,
+                        ),
+                    ),
+                ),
+            )
+        }
+    }
+}
 
 @Composable
 fun RowScope.FloatingBottomBarItem(
@@ -153,7 +221,7 @@ fun RowScope.FloatingBottomBarItem(
 fun FloatingBottomBar(
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
-    backdrop: YousjGlassBackdrop,
+    backdrop: Backdrop,
     tabsCount: Int,
     modifier: Modifier = Modifier,
     isBlurEnabled: Boolean = true,
@@ -178,7 +246,7 @@ fun FloatingBottomBar(
 private fun FloatingBottomBarImpl(
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
-    backdrop: YousjGlassBackdrop,
+    backdrop: Backdrop,
     tabsCount: Int,
     modifier: Modifier,
     isBlurEnabled: Boolean,
@@ -190,10 +258,9 @@ private fun FloatingBottomBarImpl(
     val tabContentColor = MiuixTheme.colorScheme.onSurface
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
     val containerColor = if (isBlurEnabled) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
-    // 着色器无关的底色与描边：采样玻璃上叠的纵向渐变（不再是 0.4 纯白），
-    // 再叠加下面那条全周描边。即使模糊管线在某台设备上静默失效
-    // （采样/着色器全没画出来），底色渐变 + 描边 + 阴影仍在，底栏仍以半透明
-    // 磨砂丸 + 顶部高光 + 阴影的形态被看见，绝不退回透明或近透明。
+    // 着色器无关的底色与描边：Native 管线的 onDrawSurface 用这组纵向渐变（不再是 0.4 纯白），
+    // 再叠加下面那条全周描边。即使 HyperOS 上着色器管线静默失效（模糊/折射/高光全没画出来），
+    // 底栏仍以半透明磨砂丸 + 顶部高光 + 阴影的形态被看见，绝不退回透明或近透明。
     val glassBaseColor = if (isDark) Color.Black else Color.White
     val glassTint = Brush.verticalGradient(
         listOf(
@@ -208,12 +275,12 @@ private fun FloatingBottomBarImpl(
             Color.White.copy(alpha = if (isDark) 0.22f else 0.4f),
         ),
     )
-    // 自研液态玻璃：Native 档走系统原生模糊（Android 12+ 框架 RenderEffect），
-    // 不可用时回退自研 AGSL / Skia 模糊，用户关模糊走不透明底。
-    val glassMode = rememberYousjLiquidGlassMode(isBlurEnabled)
+    // 液态玻璃来源：系统原生着色器管线优先，无着色器时用纯 Compose 半透明回退。
+    val glassMode = rememberLiquidGlassMode(isBlurEnabled)
     val glassFallbackColor =
         if (isDark) Color.Black.copy(alpha = LiquidGlassFallbackAlphaDark)
         else Color.White.copy(alpha = LiquidGlassFallbackAlphaLight)
+    val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val animationScope = rememberCoroutineScope()
@@ -300,6 +367,9 @@ private fun FloatingBottomBarImpl(
             },
         )
     }
+    val baseHighlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = -45f)
+    val pillHighlight = rememberGravityRotatedHighlight(indicatorSpecular, extraDegrees = 90f)
+    val combinedBackdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop)
 
     Box(modifier = modifier.width(IntrinsicSize.Min), contentAlignment = Alignment.CenterStart) {
         Row(
@@ -318,39 +388,45 @@ private fun FloatingBottomBarImpl(
                         alpha = if (isDark) 0.35f else 0.18f,
                     ),
                 )
-                // 自研液态玻璃：采样栏下内容实时模糊 + 折射 + 纵向渐变底色。Opaque 档走不透明底。
-                .yousjSampledGlass(
-                    backdrop = backdrop,
-                    shape = pillShape,
-                    blurRadius = LiquidGlassBlurRadius,
-                    tint = glassTint,
-                    fallback = if (glassMode == YousjLiquidGlassMode.Opaque) {
-                        containerColor
-                    } else {
-                        glassFallbackColor
-                    },
-                    mode = glassMode,
-                    cornerRadius = LiquidGlassPillCornerRadius,
-                )
-                // 玻璃档叠一层内阴影提质感；不透明档不用。
                 .then(
-                    if (glassMode != YousjLiquidGlassMode.Opaque) {
-                        Modifier.innerShadow(shape = pillShape) {
-                            InnerShadow(
-                                radius = 12.dp,
-                                color = Color.Black.copy(alpha = 0.08f),
-                                alpha = 1f,
-                            )
-                        }
-                    } else {
-                        Modifier
+                    when (glassMode) {
+                        // 系统原生：GPU 实时模糊 + 折射 + 高光（原有链路不动）。
+                        LiquidGlassMode.Native -> Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { pillShape },
+                            effects = {
+                                padding = maxOf(padding, 40.dp.toPx())
+                                vibrancy()
+                                blur(LiquidGlassBlurRadius.toPx(), LiquidGlassBlurRadius.toPx())
+                                lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
+                            },
+                            highlight = { baseHighlight.value.copy(alpha = 0.75f) },
+                            layerBlock = {
+                                val width = size.width.coerceAtLeast(1f)
+                                val scale = lerp(1f, 1f + 16.dp.toPx() / width, dampedDragAnimation.pressProgress)
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                            onDrawSurface = { drawRect(glassTint) },
+                        )
+                        // 自研回退：无着色器时不留白底生硬条，半透明 + 高光描边 + 内阴影模拟玻璃。
+                        LiquidGlassMode.Custom -> Modifier
+                            .background(glassFallbackColor, pillShape)
+                            .innerShadow(shape = pillShape) {
+                                InnerShadow(
+                                    radius = 12.dp,
+                                    color = Color.Black.copy(alpha = 0.08f),
+                                    alpha = 1f,
+                                )
+                            }
+                        LiquidGlassMode.Opaque -> Modifier.background(containerColor, pillShape)
                     },
                 )
-                // 与着色器无关的全周描边（顶部高光最亮）：三种模式共用，模糊管线
+                // 与着色器无关的全周描边（顶部高光最亮）：三种模式共用，着色器管线
                 // 静默失效时这条边仍在，底栏不会只剩一团看不清的淡影。
                 .border(1.dp, glassEdgeBrush, pillShape)
                 .then(
-                    if (glassMode != YousjLiquidGlassMode.Opaque) {
+                    if (glassMode != LiquidGlassMode.Opaque) {
                         interactiveHighlight.modifier.then(interactiveHighlight.gestureModifier)
                     } else {
                         Modifier
@@ -361,53 +437,125 @@ private fun FloatingBottomBarImpl(
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 按压缩放以前只在系统原生管线的隐藏内容层里提供，现在三档模式统一提供。
+            CompositionLocalProvider(LocalContentColor provides tabContentColor) { content() }
+        }
+
+        // 折射用的隐藏内容层只在系统原生管线下有意义；自研回退不需要它。
+        if (glassMode == LiquidGlassMode.Native) {
             CompositionLocalProvider(
-                LocalFloatingBottomBarTabScale provides {
-                    lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
-                },
-                LocalContentColor provides tabContentColor,
+                LocalFloatingBottomBarTabScale provides { lerp(1f, 1.2f, dampedDragAnimation.pressProgress) },
+                LocalContentColor provides accentColor,
             ) {
-                content()
+                Row(
+                    modifier = Modifier
+                        .clearAndSetSemantics {}
+                        .alpha(0f)
+                        .layerBackdrop(tabsBackdrop)
+                        .graphicsLayer { translationX = panelOffset }
+                        .drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { pillShape },
+                            effects = {
+                                vibrancy()
+                                blur(LiquidGlassBlurRadius.toPx(), LiquidGlassBlurRadius.toPx())
+                                lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
+                            },
+                            onDrawSurface = { drawRect(containerColor) },
+                        )
+                        .then(interactiveHighlight.modifier)
+                        .height(56.dp)
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content,
+                )
             }
         }
 
         if (tabWidthPx > 0f) {
             val tabWidth = with(density) { tabWidthPx.toDp() }
-            Box(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .graphicsLayer {
-                        val progressOffset = dampedDragAnimation.value * tabWidthPx
-                        translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
-                    }
-                    .clip(pillShape)
-                    .background(
-                        if (glassMode == YousjLiquidGlassMode.Opaque) {
-                            accentColor.copy(alpha = 0.15f)
-                        } else {
-                            Color.Black.copy(alpha = 0.08f)
-                        },
-                        pillShape,
-                    )
-                    .height(56.dp)
-                    .width(tabWidth),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                CompositionLocalProvider(LocalContentColor provides accentColor) {
-                    Row(
-                        modifier = Modifier
-                            .clearAndSetSemantics {}
-                            .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                            .requiredWidth(with(density) { (totalWidthPx - 8.dp.toPx()).toDp() })
-                            .height(56.dp)
-                            .graphicsLayer {
-                                val progressOffset = dampedDragAnimation.value * tabWidthPx
-                                translationX = if (isLtr) -progressOffset else progressOffset
+            if (glassMode == LiquidGlassMode.Native) {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .graphicsLayer {
+                            val progressOffset = dampedDragAnimation.value * tabWidthPx
+                            translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
+                        }
+                        .drawBackdrop(
+                            backdrop = combinedBackdrop,
+                            shape = { pillShape },
+                            effects = {
+                                val progress = dampedDragAnimation.pressProgress
+                                lens(
+                                    refractionHeight = 10.dp.toPx() * progress,
+                                    refractionAmount = 14.dp.toPx() * progress,
+                                    depthEffect = true,
+                                    chromaticAberration = 0.5f,
+                                )
                             },
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = content,
-                    )
+                            highlight = { pillHighlight.value.copy(alpha = dampedDragAnimation.pressProgress) },
+                            layerBlock = {
+                                scaleX = dampedDragAnimation.scaleX
+                                scaleY = dampedDragAnimation.scaleY
+                                val velocity = dampedDragAnimation.velocity / 10f
+                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
+                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                            },
+                            onDrawSurface = {
+                                val progress = dampedDragAnimation.pressProgress
+                                drawRect(
+                                    color = if (!isDark) Color.Black.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.1f),
+                                    alpha = 1f - progress,
+                                )
+                                drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                            },
+                        )
+                        .innerShadow(shape = pillShape) {
+                            InnerShadow(
+                                radius = 8.dp * dampedDragAnimation.pressProgress,
+                                color = Color.Black.copy(alpha = 0.15f),
+                                alpha = dampedDragAnimation.pressProgress,
+                            )
+                        }
+                        .height(56.dp)
+                        .width(tabWidth),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .graphicsLayer {
+                            val progressOffset = dampedDragAnimation.value * tabWidthPx
+                            translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
+                        }
+                        .clip(pillShape)
+                        .background(
+                            if (glassMode == LiquidGlassMode.Custom) {
+                                Color.Black.copy(alpha = 0.08f)
+                            } else {
+                                accentColor.copy(alpha = 0.15f)
+                            },
+                            pillShape,
+                        )
+                        .height(56.dp)
+                        .width(tabWidth),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides accentColor) {
+                        Row(
+                            modifier = Modifier
+                                .clearAndSetSemantics {}
+                                .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                                .requiredWidth(with(density) { (totalWidthPx - 8.dp.toPx()).toDp() })
+                                .height(56.dp)
+                                .graphicsLayer {
+                                    val progressOffset = dampedDragAnimation.value * tabWidthPx
+                                    translationX = if (isLtr) -progressOffset else progressOffset
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = content,
+                        )
+                    }
                 }
             }
         }

@@ -17,8 +17,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import top.app.market.ui.component.liquidglass.YousjRuntimeShader
-import top.app.market.ui.component.liquidglass.isLiquidGlassShaderSupported
+import top.yukonga.miuix.kmp.blur.RuntimeShader
+import top.yukonga.miuix.kmp.blur.asBrush
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 
 internal class InteractiveHighlight(
     private val animationScope: CoroutineScope,
@@ -29,7 +30,7 @@ internal class InteractiveHighlight(
     private val pressProgressAnimation = Animatable(0f, 0.001f)
     private val positionAnimation = Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
     private var startPosition = Offset.Zero
-    private val spotShader = if (isLiquidGlassShaderSupported()) YousjRuntimeShader(SPOT_SHADER) else null
+    private val spotShader = if (isRuntimeShaderSupported()) RuntimeShader(SPOT_SHADER) else null
 
     val modifier: Modifier = Modifier.drawWithContent {
         val progress = pressProgressAnimation.value

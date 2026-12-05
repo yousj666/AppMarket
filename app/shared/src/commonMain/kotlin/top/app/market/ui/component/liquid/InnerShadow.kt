@@ -1,7 +1,7 @@
 ﻿// Adapted from Kyant0/AndroidLiquidGlass — https://github.com/Kyant0/AndroidLiquidGlass (Apache 2.0).
 // Mirrored from compose-miuix-ui example and KernelSU.
 
-package top.app.market.ui.component.liquidglass
+package top.app.market.ui.component.liquid
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable

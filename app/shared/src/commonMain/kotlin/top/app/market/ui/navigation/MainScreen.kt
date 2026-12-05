@@ -57,15 +57,14 @@ import top.app.market.resources.nav_today
 import top.app.market.resources.nav_updates
 import top.app.market.ui.component.FloatingBottomBar
 import top.app.market.ui.component.FloatingBottomBarItem
-import top.app.market.ui.component.liquidglass.rememberYousjGlassBackdrop
-import top.app.market.ui.theme.LocalEnableBlur
-import top.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import top.app.market.domain.model.market.AppCategory
 import top.app.market.ui.screen.CategoryTab
 import top.app.market.ui.screen.SearchTab
 import top.app.market.ui.screen.SettingsTab
 import top.app.market.ui.screen.TodayTab
 import top.app.market.ui.screen.UpdatesTab
+import top.app.market.ui.theme.LocalEnableBlur
+import top.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import top.app.market.ui.theme.LocalEnableNavigationBadge
 import top.app.market.ui.theme.PlayTheme
 import top.app.market.ui.util.rememberIsWideScreen
@@ -89,6 +88,8 @@ import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Create
 import top.yukonga.miuix.kmp.icon.extended.Play
@@ -335,7 +336,11 @@ fun MainPage(
         // 见 ThemePreferenceKeys）。开关接回来了：enableBlur 或
         // enableFloatingBottomBarBlur 任一关掉，主底栏就走不透明回退，不留透明条。
         val isBarBlurEnabled = LocalEnableBlur.current && LocalEnableFloatingBottomBarBlur.current
-        val glassBackdrop = rememberYousjGlassBackdrop(enabled = isBarBlurEnabled)
+        val surfaceColor = MiuixTheme.colorScheme.surface
+        val glassBackdrop = rememberLayerBackdrop {
+            drawRect(surfaceColor)
+            drawContent()
+        }
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             bottomBar = {
@@ -406,7 +411,7 @@ fun MainPage(
                 pagerContent(
                     Modifier
                         .fillMaxSize()
-                        .then(glassBackdrop.captureModifier()),
+                        .layerBackdrop(glassBackdrop),
                     padding.calculateBottomPadding(),
                 )
             }

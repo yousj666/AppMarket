@@ -1,4 +1,4 @@
-package top.app.market.ui.component
+﻿package top.app.market.ui.component
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -55,11 +55,10 @@ import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.fastRoundToInt
 import top.app.market.resources.Res
 import top.app.market.resources.back
-import top.app.market.ui.component.liquidglass.GlassFade
-import top.app.market.ui.component.liquidglass.YousjBlurredBar
-import top.app.market.ui.component.liquidglass.rememberYousjGlassBackdrop
-import top.app.market.ui.component.liquidglass.yousjProgressiveGlass
-import top.app.market.ui.theme.LocalEnableBlur
+import top.app.market.ui.component.blur.BlurredBar
+import top.app.market.ui.component.blur.progressiveBarBlur
+import top.app.market.ui.component.blur.progressiveBottomBarBlur
+import top.app.market.ui.component.blur.rememberBlurBackdrop
 import top.app.market.ui.util.rememberIsWideScreen
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -73,6 +72,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBarDefaults
+import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -332,8 +332,8 @@ fun CollapsibleMarketScaffold(
     ) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val backdrop = rememberYousjGlassBackdrop()
-    val blurActive = LocalEnableBlur.current
+    val backdrop = rememberBlurBackdrop()
+    val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
     val navigationIconTint = if (expandedContentBehindToolbar) {
         lerp(
@@ -347,7 +347,7 @@ fun CollapsibleMarketScaffold(
 
     Scaffold(
         topBar = {
-            YousjBlurredBar(backdrop = backdrop, blurActive = blurActive) {
+            BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 CollapsibleContentTopAppBar(
                     title = title,
                     color = barColor,
@@ -380,7 +380,7 @@ fun CollapsibleMarketScaffold(
             WindowInsets(0)
         },
     ) { innerPadding ->
-        val backdropModifier = backdrop.captureModifier()
+        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         content(innerPadding, backdropModifier, scrollBehavior)
     }
 }
@@ -400,14 +400,14 @@ fun MarketScaffold(
     content: @Composable (innerPadding: PaddingValues, backdropModifier: Modifier, scrollBehavior: ScrollBehavior) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val backdrop = rememberYousjGlassBackdrop()
-    val blurActive = LocalEnableBlur.current
+    val backdrop = rememberBlurBackdrop()
+    val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            YousjBlurredBar(backdrop = backdrop, blurActive = blurActive) {
+            BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 AdaptiveTopAppBar(
                     title = title,
                     color = barColor,
@@ -431,7 +431,7 @@ fun MarketScaffold(
             }
         },
     ) { innerPadding ->
-        val backdropModifier = backdrop.captureModifier()
+        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         content(innerPadding, backdropModifier, scrollBehavior)
     }
 }
@@ -450,13 +450,13 @@ fun MainTabScaffold(
     content: @Composable (topPadding: Dp, backdropModifier: Modifier, scrollBehavior: ScrollBehavior) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    val backdrop = rememberYousjGlassBackdrop()
-    val blurActive = LocalEnableBlur.current
+    val backdrop = rememberBlurBackdrop()
+    val blurActive = backdrop != null
     val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
     Scaffold(
         topBar = {
-            YousjBlurredBar(backdrop = backdrop, blurActive = blurActive) {
+            BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 AdaptiveTopAppBar(
                     title = title,
                     color = barColor,
@@ -466,7 +466,7 @@ fun MainTabScaffold(
             }
         },
     ) { innerPadding ->
-        val backdropModifier = backdrop.captureModifier()
+        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
     }
 }
@@ -492,15 +492,13 @@ fun PlayTabScaffold(
     // 首页/分类/更新切到这个脚手架后，三页全中招；横向 pager 与 LazyColumn 本身无辜。
     // 上限为 0 时 behavior 不再消费任何滚动量，列表恢复正常上下滑动。
     SideEffect { scrollBehavior.state.heightOffsetLimit = 0f }
-    // Play 顶栏是实色固定栏、没有玻璃采样它，这块 backdrop 只用来给内容挂捕获
-    // 修饰符——没有任何栏消费它，所以直接关掉录制，不白白多画一遍内容。
-    val backdrop = rememberYousjGlassBackdrop(enabled = false)
+    val backdrop = rememberBlurBackdrop()
     Scaffold(
         topBar = {
             PlayTopBar(title = title, onBack = onBack, actions = actions)
         },
     ) { innerPadding ->
-        val backdropModifier = backdrop.captureModifier()
+        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
     }
 }
@@ -577,8 +575,8 @@ fun HidingMainTabScaffold(
     val statusBarGradientHeight = with(density) {
         (WindowInsets.statusBars.getTop(density).toDp() * 2).coerceAtLeast(56.dp)
     }
-    val backdrop = rememberYousjGlassBackdrop()
-    val useProgressiveBlur = LocalEnableBlur.current
+    val backdrop = rememberBlurBackdrop()
+    val useProgressiveBlur = backdrop != null
 
     Scaffold(
         modifier = modifier,
@@ -597,7 +595,7 @@ fun HidingMainTabScaffold(
                             .fillMaxWidth()
                             .height(statusBarGradientHeight)
                             .graphicsLayer { alpha = scrollBehavior.state.collapsedFraction }
-                            .yousjProgressiveGlass(backdrop, GlassFade.Top),
+                            .progressiveBarBlur(backdrop),
                     )
                 } else {
                     Box(
@@ -616,7 +614,7 @@ fun HidingMainTabScaffold(
             }
         },
     ) { innerPadding ->
-        val backdropModifier = backdrop.captureModifier()
+        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         Box(modifier = Modifier.fillMaxSize()) {
             content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
             if (bottomTransitionHeight > 0.dp) {
@@ -627,7 +625,7 @@ fun HidingMainTabScaffold(
                         .height(bottomTransitionHeight)
                         .then(
                             if (useProgressiveBlur) {
-                                Modifier.yousjProgressiveGlass(backdrop, GlassFade.Bottom)
+                                Modifier.progressiveBottomBarBlur(backdrop)
                             } else {
                                 Modifier.background(
                                     Brush.verticalGradient(

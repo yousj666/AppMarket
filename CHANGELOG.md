@@ -4,6 +4,13 @@
 
 ---
 
+## [2.5.4] - 2026-12-06
+
+### 修复
+- **液态玻璃改回 AppMarket 原版**：v2.5.1–v2.5.3 三轮自研对齐（系统原生模糊、折射层、24dp/circleMap/饱和度 1.5）肉眼仍不如原版，用户亲口定直接用原版代码，自研禁令作废。恢复 1d646dd 之前删掉的原版实现：`liquid/Lens.kt`（Kyant0/AndroidLiquidGlass 改编，Apache 2.0，保留出处）、`liquid/Vibrancy.kt`、`liquid/CombinedBackdrop.kt`、`blur/BlurExt.kt`（miuix textureBlur）、`blur/ColorBlendToken.kt`，效果链恢复原版 `vibrancy → blur → lens`，底栏、脚手架、关于页、主界面一律接回原版调用，自研 `liquidglass` 包整包删除。检查更新（org.json 手动解析）、代理分流、相关性排序、搜索超时等 v2.5.1–v2.5.3 的改动全部保留。
+
+---
+
 ## [2.5.3] - 2026-12-06
 
 ### 修复

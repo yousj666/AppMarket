@@ -4,6 +4,13 @@
 
 ---
 
+## [2.5.3] - 2026-12-06
+
+### 修复
+- **应用内“检查更新”不再报 Serializer for class 'jf6' is not found**：version.json、GitHub releases/latest、beta.json 三条清单的解析全部改成 org.json JSONObject 手动解析，不再用 kotlinx.serialization。根因是 release 包开 R8 混淆、proguard 里没有序列化 keep 规则，生成序列化器被剥离、类名混淆成 jf6，decodeFromString 直接抛错，v2.5.1 的用户因此发现不了新版。yousj.cc 失败后仍走 GitHub API 回退，只有两源都失败才报“检查更新失败”并写明各自原因。
+
+---
+
 ## [2.5.2] - 2026-12-06
 
 ### 修复

@@ -1,6 +1,7 @@
 package top.app.market.data.beta
 
 import top.app.market.data.platform.debugLog
+import top.app.market.data.remote.parseBetaRelease
 import top.app.market.domain.model.beta.BetaRelease
 import top.app.market.domain.model.download.DownloadMeta
 import top.app.market.domain.model.market.AppSource
@@ -14,7 +15,6 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -25,7 +25,6 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal class BetaUpdateCheckerImpl(
     private val client: HttpClient,
-    private val json: Json,
     private val packages: PackageRepository,
     private val downloads: DownloadRepository,
     private val scope: CoroutineScope,
@@ -40,7 +39,16 @@ internal class BetaUpdateCheckerImpl(
             }.getOrNull()
         } ?: return null
         return runCatching {
-            val release = json.decodeFromString<BetaRelease>(text)
+            // beta.json 同样用 org.json 手动解析：和 version.json 一样的 R8 坑，
+            // kotlinx.serialization 的生成序列化器在 release 包上会被剥掉。
+            val data = parseBetaRelease(text)
+            val release = BetaRelease(
+                versionCode = data.versionCode,
+                versionName = data.versionName,
+                downloadUrl = data.downloadUrl,
+                changelog = data.changelog,
+                size = data.size,
+            )
             if (release.versionCode <= 0L || release.downloadUrl.isBlank()) null else release
         }.getOrElse {
             debugLog("BetaUpdateChecker") { "malformed beta manifest: $it" }

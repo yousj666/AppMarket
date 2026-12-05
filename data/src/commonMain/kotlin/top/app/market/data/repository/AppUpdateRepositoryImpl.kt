@@ -11,43 +11,17 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import top.app.market.data.platform.debugLog
+import top.app.market.data.remote.parseGitHubRelease
+import top.app.market.data.remote.parseYousjVersion
 import top.app.market.domain.model.update.AppReleaseInfo
 import top.app.market.domain.repository.AppUpdateRepository
-
-@Serializable
-private data class GitHubReleaseDto(
-    @SerialName("tag_name") val tagName: String? = null,
-    val body: String? = null,
-    @SerialName("html_url") val htmlUrl: String? = null,
-    val assets: List<GitHubAssetDto>? = null,
-)
-
-@Serializable
-private data class GitHubAssetDto(
-    val name: String? = null,
-    @SerialName("browser_download_url") val browserDownloadUrl: String? = null,
-)
-
-/** yousj.cc 直达更新源的文件格式（部署在网站根目录 /market/version.json）。 */
-@Serializable
-private data class YousjVersionDto(
-    val versionName: String? = null,
-    val versionCode: Long? = null,
-    val apkUrl: String? = null,
-    val releaseNotes: String? = null,
-    val htmlUrl: String? = null,
-)
 
 class AppUpdateRepositoryImpl(
     /** 直连客户端（国内源）：yousj.cc 的 version.json 走它，国内可达。 */
     private val directClient: HttpClient,
     /** 代理客户端（国外源）：GitHub API 走它，读用户手机上已开的系统代理。 */
     private val proxyClient: HttpClient,
-    private val json: Json,
 ) : AppUpdateRepository {
 
     /**
@@ -111,7 +85,10 @@ class AppUpdateRepositoryImpl(
             }
             response.bodyAsText()
         }
-        val dto = json.decodeFromString<YousjVersionDto>(bodyText)
+        // 清单用 org.json JSONObject 手动解析，不用 kotlinx.serialization：
+        // release 包开 R8 混淆会剥掉生成序列化器，decodeFromString 在 v2.5.1 上
+        // 必抛“Serializer for class 'jf6' is not found”，检查更新直接报死。
+        val dto = parseYousjVersion(bodyText)
         val remoteVersion = dto.versionName.orEmpty().trimStart('v', 'V')
         if (remoteVersion.isBlank() || !isNewerVersion(remoteVersion, cleanLocalVersion)) {
             return null
@@ -140,7 +117,8 @@ class AppUpdateRepositoryImpl(
             throw IllegalStateException("GitHub releases request failed: HTTP ${response.status.value}")
         }
         val bodyText = response.bodyAsText()
-        val releaseDto = json.decodeFromString<GitHubReleaseDto>(bodyText)
+        // 同上：GitHub 回退链也用 org.json 手动解析，不依赖生成序列化器。
+        val releaseDto = parseGitHubRelease(bodyText)
 
         val tagName = releaseDto.tagName.orEmpty()
         val cleanRemoteVersion = tagName.trimStart('v', 'V')
@@ -151,7 +129,7 @@ class AppUpdateRepositoryImpl(
 
         val htmlUrl = releaseDto.htmlUrl.orEmpty()
         var apkUrl = htmlUrl
-        val assets = releaseDto.assets.orEmpty()
+        val assets = releaseDto.assets
             .filter { asset ->
                 val name = asset.name.orEmpty()
                 name.endsWith(".apk", ignoreCase = true) &&

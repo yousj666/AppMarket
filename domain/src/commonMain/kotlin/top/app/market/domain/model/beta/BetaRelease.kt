@@ -1,9 +1,6 @@
 package top.app.market.domain.model.beta
 
-import kotlinx.serialization.Serializable
-
-/** One entry of the beta channel manifest (beta.json). */
-@Serializable
+/** One entry of the beta channel manifest (beta.json). Plain model — parsed by hand. */
 data class BetaRelease(
     val versionCode: Long,
     val versionName: String = "",

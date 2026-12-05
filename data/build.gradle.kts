@@ -40,6 +40,11 @@ kotlin {
         named("desktopMain") {
             dependsOn(jvmMain)
         }
+        // Desktop 编译时 org.json 来自 org.json:json 依赖；Android 编译时用平台
+        // 自带的 org.json，不加这个依赖（避免与平台类重复）。
+        named("desktopMain").dependencies {
+            implementation(libs.org.json)
+        }
         named("desktopTest").dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)

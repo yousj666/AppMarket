@@ -4,6 +4,13 @@
 
 ---
 
+## [2.5.2] - 2026-12-06
+
+### 修复
+- **“打开”按钮不再打开官网**：详情页、搜索、分类、排行榜的“打开”一律先按包名启动已安装应用（`PackageManager.getLaunchIntentForPackage`），只有应用没有可启动 Activity 时才回退到打开官网/商店链接。根因是 APKPure 等来源的 `prefersOpenLinkLaunch=true` 让“打开”先走了浏览器链接（如 Muse 的 APKPure 页）。
+
+---
+
 ## [2.4.0] - 2026-11-14
 
 ### 新增特性

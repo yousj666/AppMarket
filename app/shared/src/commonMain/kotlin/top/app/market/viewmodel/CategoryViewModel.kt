@@ -267,11 +267,8 @@ class CategoryViewModel(
             AppActionKind.RESERVE -> Unit
             AppActionKind.OPEN -> {
                 val app = item.app
-                val opened = if (app.source.capabilities.prefersOpenLinkLaunch) {
-                    packages.openLink(app.openLink) || packages.openApp(app.packageName)
-                } else {
-                    packages.openApp(app.packageName) || packages.openLink(app.openLink)
-                }
+                // “打开”必须先按包名启动已安装应用，只有没有可启动 Activity 时才回退链接。
+                val opened = packages.openApp(app.packageName) || packages.openLink(app.openLink)
                 if (!opened) uiPlatform.showToast(app.displayName)
             }
 
